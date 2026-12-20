@@ -2,7 +2,7 @@
 
 > **Project**: Future You
 > **Status**: 🟢 100% COMPLETE (Version 3 Shipped to v3-dev — All 17 Phases Complete)
-> **Last Synchronized**: 2026-10-06
+> **Last Synchronized**: 2026-12-20
 
 ---
 
@@ -98,6 +98,11 @@ Future You is a client-side web application using AI to generate two simulated f
 ---
 
 ## 4. Chronological Activity & Change Log
+
+### [2026-12-20] — Codebase Audit Round 2 Shipped to `v3-dev` (PR #78)
+- **Details**: Merged comprehensive audit fixes covering AI client/timeouts (`maxRetries: 0`, 60s mid-stream idle abort), prompt/JSON parser hardening, timeline milestone year-slot preservation, Zustand/storage/TTS guards, onboarding validation & hydration skeleton, WCAG AA contrast/theme tokens, modal focus trap, check-in render-loop fix, share redaction/disclaimer, and 300 LOC compliance across 73 files. Verified CI #149 passing (`1m 39s`), production build passing (13/13 static pages), 0 TS errors, 0 ESLint warnings/errors, and 119/119 suites (710/710 tests).
+- **Commit**: `fix(audit): resolve remaining runtime, ai, storage, state, and a11y bugs (#78)`
+- **PR**: `#78` (`fix/codebase-audit-round-2` → `v3-dev`, remote branch retained)
 
 ### [2026-10-06] — Step 17.3: Version 3 System Integration Audit & Polish Shipped (Phase 17 & V3 Complete)
 - **Details**: Authored and validated comprehensive Version 3 release integration audit in `src/__tests__/integration/v3-system-audit-e2e.test.ts`. Validated strict `future-you:*` localStorage prefix invariants across all stores (`settings`, `ui`, `onboarding`, `life-model`, `decisions`, `check-ins`), verified single-click privacy purge via `deleteAllLocalData()` wiping all scenarios, check-in logs, and IndexedDB stores, confirmed reflection honesty disclaimer presence across all prompt files and export artifacts, and verified that all critical files strictly conform to the $\le 300$ LOC limit. Confirmed 100% test pass rate across 117 passing test suites (700 tests) and verified Next.js 14 production build (`npm run build`) passing with all 13 routes prerendered and 87.2 kB shared First Load JS ($<500$ kB budget). Concludes Phase 17 and Version 3.
