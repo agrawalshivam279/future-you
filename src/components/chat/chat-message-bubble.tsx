@@ -1,5 +1,5 @@
 import React from 'react';
-import { Volume2, VolumeX, User } from 'lucide-react';
+import { Volume2, VolumeX } from 'lucide-react';
 import { ChatMessage } from '@/types/chat.types';
 import { cn } from '@/lib/utils';
 
@@ -87,7 +87,6 @@ export function ChatMessageBubble({
     <div
       className={cn('flex justify-start w-full', className)}
       data-testid={`chat-bubble-assistant-${message.id}`}
-      aria-live={message.isStreaming ? 'polite' : 'off'}
     >
       <div className="max-w-[85%] sm:max-w-[75%] flex flex-col items-start space-y-1">
         {/* Persona Header Pill */}
@@ -110,12 +109,14 @@ export function ChatMessageBubble({
             {message.isStreaming && (
               <span
                 data-testid="streaming-indicator"
+                role="status"
                 className={cn(
                   'inline-block w-1.5 h-4 ml-1 align-middle rounded-sm animate-pulse',
                   accentDotClass
                 )}
-                aria-label="Thinking and writing..."
-              />
+              >
+                <span className="sr-only">Thinking and writing...</span>
+              </span>
             )}
           </div>
 

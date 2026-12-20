@@ -59,7 +59,7 @@ export function TimeStep({ className }: TimeStepProps): React.JSX.Element {
         <div
           role="progressbar"
           aria-label="168-hour weekly time allocation"
-          aria-valuenow={totalAllocated}
+          aria-valuenow={Math.min(TOTAL_WEEK_HOURS, Math.max(0, totalAllocated))}
           aria-valuemin={0}
           aria-valuemax={TOTAL_WEEK_HOURS}
           className="w-full h-3 rounded-full bg-bg-tertiary flex overflow-hidden border border-border-primary/50"
@@ -67,32 +67,32 @@ export function TimeStep({ className }: TimeStepProps): React.JSX.Element {
           <div
             title={`Sleep: ${sleepWeekly}h`}
             style={{ width: `${Math.min(100, (sleepWeekly / TOTAL_WEEK_HOURS) * 100)}%` }}
-            className="h-full bg-accent-current/60"
+            className="h-full shrink-0 bg-accent-current/60"
           />
           <div
             title={`Work: ${time.workHoursPerWeek}h`}
             style={{ width: `${Math.min(100, (time.workHoursPerWeek / TOTAL_WEEK_HOURS) * 100)}%` }}
-            className="h-full bg-accent-info"
+            className="h-full shrink-0 bg-accent-info"
           />
           <div
             title={`Study: ${time.studyHoursPerWeek}h`}
             style={{ width: `${Math.min(100, (time.studyHoursPerWeek / TOTAL_WEEK_HOURS) * 100)}%` }}
-            className="h-full bg-accent-improved"
+            className="h-full shrink-0 bg-accent-improved"
           />
           <div
             title={`Social: ${time.socialHoursPerWeek}h`}
             style={{ width: `${Math.min(100, (time.socialHoursPerWeek / TOTAL_WEEK_HOURS) * 100)}%` }}
-            className="h-full bg-accent-warning"
+            className="h-full shrink-0 bg-accent-warning"
           />
           <div
             title={`Creative: ${time.creativeHoursPerWeek}h`}
             style={{ width: `${Math.min(100, (time.creativeHoursPerWeek / TOTAL_WEEK_HOURS) * 100)}%` }}
-            className="h-full bg-purple-500"
+            className="h-full shrink-0 bg-purple-500"
           />
           <div
             title={`Downtime: ${time.wastedHoursPerWeek}h`}
             style={{ width: `${Math.min(100, (time.wastedHoursPerWeek / TOTAL_WEEK_HOURS) * 100)}%` }}
-            className="h-full bg-accent-danger/70"
+            className="h-full shrink-0 bg-accent-danger/70"
           />
         </div>
 

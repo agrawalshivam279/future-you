@@ -32,10 +32,11 @@ export function GenerationErrorCard({
   isRetrying = false,
   className = '',
 }: GenerationErrorCardProps): React.JSX.Element {
+  const safeError = (error || '').toLowerCase();
   const isApiKeyIssue =
-    error.toLowerCase().includes('api key') ||
-    error.toLowerCase().includes('unauthorized') ||
-    error.toLowerCase().includes('not configured');
+    safeError.includes('api key') ||
+    safeError.includes('unauthorized') ||
+    safeError.includes('not configured');
 
   return (
     <div

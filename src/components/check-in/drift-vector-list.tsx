@@ -85,7 +85,10 @@ export function DriftVectorList({
       <div role="list" aria-label="Habit Drift Vectors" className="space-y-3">
         {vectors.map((vector) => {
           const meta = getVectorStatusMeta(vector.status);
-          const clampedProgress = Math.max(0, Math.min(100, Math.round(vector.driftPercentage)));
+          const safeDrift = Number.isFinite(vector.driftPercentage)
+            ? Math.round(vector.driftPercentage)
+            : 0;
+          const clampedProgress = Math.max(0, Math.min(100, safeDrift));
 
           return (
             <Card
@@ -114,7 +117,7 @@ export function DriftVectorList({
                         : 'text-accent-current'
                     )}
                   >
-                    {vector.driftPercentage > 0 ? `+${vector.driftPercentage}%` : `${vector.driftPercentage}%`}
+                    {safeDrift > 0 ? `+${safeDrift}%` : `${safeDrift}%`}
                   </span>
                 </div>
 
@@ -142,7 +145,7 @@ export function DriftVectorList({
                   aria-valuemax={100}
                 >
                   <div
-                    className={cn('h-full transition-all duration-500 rounded-full', meta.barColor)}
+                    className={cn('h-full transition-all duration-300 rounded-full', meta.barColor)}
                     style={{ width: `${clampedProgress}%` }}
                   />
                 </div>

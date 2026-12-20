@@ -89,6 +89,9 @@ export function downloadDataAsJSON(payload?: BackupPayload): void {
  * Clears all prefixed localStorage entries, wipes IndexedDB, and resets in-memory Zustand stores.
  */
 export async function deleteAllLocalData(): Promise<void> {
+  if (typeof window !== 'undefined' && 'speechSynthesis' in window && window.speechSynthesis) {
+    window.speechSynthesis.cancel();
+  }
   // 1. Reset in-memory Zustand store states first
   try {
     useSettingsStore.getState().resetSettings();

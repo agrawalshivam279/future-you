@@ -1,3 +1,5 @@
+'use client';
+
 import React from 'react';
 import { cn } from '@/lib/utils';
 
@@ -48,7 +50,12 @@ export function Slider({
   const generatedId = React.useId();
   const sliderId = id || generatedId;
 
-  const percentage = Math.min(Math.max(((value - min) / (max - min)) * 100, 0), 100);
+  const trimmedUnit = unit.trim();
+  const range = max - min;
+  const percentage =
+    range > 0 && Number.isFinite(value)
+      ? Math.min(Math.max(((value - min) / range) * 100, 0), 100)
+      : 0;
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     onChange(Number(e.target.value));
@@ -65,7 +72,7 @@ export function Slider({
           )}
           <span className="font-mono text-sm font-semibold text-text-primary tabular-nums">
             {value}
-            {unit ? ` ${unit}` : ''}
+            {trimmedUnit ? ` ${trimmedUnit}` : ''}
           </span>
         </div>
       )}
@@ -92,10 +99,10 @@ export function Slider({
           aria-valuemin={min}
           aria-valuemax={max}
           aria-valuenow={value}
-          aria-valuetext={`${value} ${unit}`.trim()}
+          aria-valuetext={`${value} ${trimmedUnit}`.trim()}
           onChange={handleInputChange}
           className={cn(
-            'relative w-full h-2 opacity-0 cursor-pointer z-10',
+            'peer relative w-full h-6 opacity-0 cursor-pointer z-10',
             'disabled:cursor-not-allowed'
           )}
         />
@@ -105,6 +112,7 @@ export function Slider({
           aria-hidden="true"
           className={cn(
             'absolute w-4 h-4 rounded-full bg-white shadow-md border border-black/10 pointer-events-none transition-transform duration-75',
+            'peer-focus-visible:ring-2 peer-focus-visible:ring-accent-info peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-bg-primary',
             disabled && 'bg-text-muted opacity-50'
           )}
           style={{
@@ -116,11 +124,11 @@ export function Slider({
       <div className="flex justify-between text-[11px] font-mono text-text-muted">
         <span>
           {min}
-          {unit ? ` ${unit}` : ''}
+          {trimmedUnit ? ` ${trimmedUnit}` : ''}
         </span>
         <span>
           {max}
-          {unit ? ` ${unit}` : ''}
+          {trimmedUnit ? ` ${trimmedUnit}` : ''}
         </span>
       </div>
     </div>

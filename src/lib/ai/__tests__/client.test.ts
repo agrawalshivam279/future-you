@@ -33,6 +33,7 @@ describe('AI Client Module', () => {
       baseURL: 'https://api.openai.com/v1',
       dangerouslyAllowBrowser: true,
       timeout: 60000,
+      maxRetries: 0,
     });
   });
 
@@ -65,11 +66,14 @@ describe('AI Client Module', () => {
     const result = await testAIConnection(validSettings);
     expect(result.success).toBe(true);
     expect(result.message).toMatch(/connection successful/i);
-    expect(mockCreate).toHaveBeenCalledWith({
-      model: 'gpt-4o',
-      messages: [{ role: 'user', content: 'Connection test' }],
-      max_tokens: 5,
-    });
+    expect(mockCreate).toHaveBeenCalledWith(
+      {
+        model: 'gpt-4o',
+        messages: [{ role: 'user', content: 'Connection test' }],
+        max_tokens: 5,
+      },
+      expect.objectContaining({ signal: expect.any(AbortSignal) })
+    );
   });
 
   it('handles 401 unauthorized errors with friendly message', async () => {

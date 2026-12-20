@@ -39,7 +39,7 @@ export function ChatHeader({
     <header
       className={cn(
         'bg-bg-secondary/80 backdrop-blur-md border-b border-border-primary px-4 py-3 sticky top-0 z-10',
-        'flex items-center justify-between gap-3 shadow-xs',
+        'flex items-center justify-between gap-3 shadow-sm',
         className
       )}
       data-testid="chat-header"
@@ -97,7 +97,7 @@ export function ChatHeader({
             className={cn(
               'px-2.5 py-1 text-xs font-medium rounded-lg transition-all cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-border-focus',
               activePersona === 'current'
-                ? 'bg-accent-current/15 text-accent-current border border-accent-current/30 shadow-xs'
+                ? 'bg-accent-current/15 text-accent-current border border-accent-current/30 shadow-sm'
                 : 'text-text-muted hover:text-text-primary'
             )}
           >
@@ -114,7 +114,7 @@ export function ChatHeader({
             className={cn(
               'px-2.5 py-1 text-xs font-medium rounded-lg transition-all cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-border-focus',
               activePersona === 'improved'
-                ? 'bg-accent-improved/15 text-accent-improved border border-accent-improved/30 shadow-xs'
+                ? 'bg-accent-improved/15 text-accent-improved border border-accent-improved/30 shadow-sm'
                 : 'text-text-muted hover:text-text-primary'
             )}
           >

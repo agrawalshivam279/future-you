@@ -38,14 +38,18 @@ export function ImpactMatrix({
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
-          {domainDeltas.map((delta) => {
-            const isPositive = delta.delta > 0;
-            const isNegative = delta.delta < 0;
-            const formattedDelta = isPositive ? `+${delta.delta}` : `${delta.delta}`;
+          {domainDeltas.map((delta, idx) => {
+            const safeDelta = Number.isFinite(delta.delta)
+              ? Math.max(-10, Math.min(10, delta.delta))
+              : 0;
+            const isPositive = safeDelta > 0;
+            const isNegative = safeDelta < 0;
+            const formattedDelta = isPositive ? `+${safeDelta}` : `${safeDelta}`;
+            const barWidth = safeDelta === 0 ? 0 : Math.min(100, (Math.abs(safeDelta) / 10) * 100);
 
             return (
               <Card
-                key={delta.domain}
+                key={`${delta.domain}-${idx}`}
                 className={cn(
                   'p-4 border transition-all flex flex-col justify-between',
                   isPositive && 'border-accent-improved/30 bg-accent-improved/5',
@@ -63,23 +67,28 @@ export function ImpactMatrix({
                       variant={isPositive ? 'improved' : isNegative ? 'current' : 'neutral'}
                       className="text-xs font-bold px-2 py-0.5 shrink-0"
                     >
-                      {isPositive && <TrendingUp className="w-3 h-3 mr-1 inline" />}
-                      {isNegative && <TrendingDown className="w-3 h-3 mr-1 inline" />}
-                      {!isPositive && !isNegative && <Minus className="w-3 h-3 mr-1 inline" />}
+                      {isPositive && <TrendingUp className="w-3 h-3 mr-1 inline" aria-hidden="true" />}
+                      {isNegative && <TrendingDown className="w-3 h-3 mr-1 inline" aria-hidden="true" />}
+                      {!isPositive && !isNegative && <Minus className="w-3 h-3 mr-1 inline" aria-hidden="true" />}
                       {formattedDelta}
                     </Badge>
                   </div>
 
                   {/* Visual Delta Bar Meter */}
-                  <div className="w-full bg-bg-tertiary h-1.5 rounded-full overflow-hidden my-2.5">
+                  <div
+                    role="meter"
+                    aria-label={`${delta.label} impact score`}
+                    aria-valuenow={safeDelta}
+                    aria-valuemin={-10}
+                    aria-valuemax={10}
+                    className="w-full bg-bg-tertiary h-1.5 rounded-full overflow-hidden my-2.5"
+                  >
                     <div
                       className={cn(
                         'h-full rounded-full transition-all duration-300',
                         isPositive ? 'bg-accent-improved' : isNegative ? 'bg-accent-current' : 'bg-text-tertiary'
                       )}
-                      style={{
-                        width: `${Math.min(100, Math.max(10, (Math.abs(delta.delta) / 10) * 100))}%`,
-                      }}
+                      style={{ width: `${barWidth}%` }}
                     />
                   </div>
                 </div>

@@ -54,7 +54,11 @@ export function GoalsStep({ className }: GoalsStepProps): React.JSX.Element {
 
   useEffect(() => {
     const parsedLocal = Number(ageInputRef.current);
-    if (age !== parsedLocal) {
+    const matchesStore =
+      ageInputRef.current.trim() !== '' &&
+      Number.isFinite(parsedLocal) &&
+      Math.round(parsedLocal) === age;
+    if (!matchesStore && age !== parsedLocal) {
       setAgeInput(age ? String(age) : '');
     }
   }, [age]);

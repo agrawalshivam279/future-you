@@ -9,11 +9,11 @@
   --bg-tertiary: #1C1C1F;
   --bg-hover: #232328;
 
-  /* Text Hierarchy */
+  /* Text Hierarchy (WCAG AA >= 4.5:1 on dark canvas) */
   --text-primary: #F5F5F7;
   --text-secondary: #A1A1AA;
-  --text-tertiary: #71717A;
-  --text-muted: #52525B;
+  --text-tertiary: #94949E;
+  --text-muted: #84848F;
 
   /* Borders & Dividers */
   --border-primary: #27272A;
@@ -24,6 +24,8 @@
   --accent-improved: #10B981;
   --accent-info: #3B82F6;
   --accent-danger: #EF4444;
+  --accent-warning: #F59E0B;
+  --accent-success: #10B981;
 
   /* Current Path (Amber Palette) */
   --current-bg: #1C1710;

@@ -38,7 +38,7 @@ describe('ReflectionItemCard Component', () => {
     ).toBeInTheDocument();
   });
 
-  it('expands and collapses context when clicked or activated with Enter key', () => {
+  it('renders a native accessible button and expands/collapses context when clicked', () => {
     render(
       <ReflectionItemCard
         text="Never taking the time to learn investing."
@@ -47,24 +47,19 @@ describe('ReflectionItemCard Component', () => {
     );
 
     const cardButton = screen.getByRole('button');
+    expect(cardButton.tagName).toBe('BUTTON');
+    expect(cardButton).toHaveAttribute('type', 'button');
     expect(cardButton).toHaveAttribute('aria-expanded', 'false');
     expect(screen.queryByText('Psychological Insight')).not.toBeInTheDocument();
 
-    // Click to expand
+    // Click to expand (native <button> activates on Enter/Space in browsers)
     fireEvent.click(cardButton);
     expect(cardButton).toHaveAttribute('aria-expanded', 'true');
+    expect(cardButton).toHaveAttribute('aria-controls');
     expect(screen.getByText('Psychological Insight')).toBeInTheDocument();
 
     // Click to collapse
     fireEvent.click(cardButton);
-    expect(cardButton).toHaveAttribute('aria-expanded', 'false');
-
-    // Press Enter to expand
-    fireEvent.keyDown(cardButton, { key: 'Enter' });
-    expect(cardButton).toHaveAttribute('aria-expanded', 'true');
-
-    // Press Space to collapse
-    fireEvent.keyDown(cardButton, { key: ' ' });
     expect(cardButton).toHaveAttribute('aria-expanded', 'false');
   });
 });

@@ -31,10 +31,16 @@ export function ApiConfigForm({ className, ...props }: ApiConfigFormProps) {
   } = useSettingsStore();
 
   const { showToast } = useToast();
+  const [mounted, setMounted] = React.useState(false);
   const [showKey, setShowKey] = React.useState(false);
   const [isTesting, setIsTesting] = React.useState(false);
 
+  React.useEffect(() => {
+    setMounted(true);
+  }, []);
+
   const currentPreset = PROVIDER_PRESETS[provider];
+  const configured = mounted && isConfigured();
 
   const handleTestConnection = async () => {
     setIsTesting(true);
@@ -77,15 +83,16 @@ export function ApiConfigForm({ className, ...props }: ApiConfigFormProps) {
         <div className="flex items-center justify-between">
           <CardTitle className="flex items-center gap-2">
             <span>AI Provider Configuration</span>
-            {isConfigured() ? (
-              <Badge variant="improved" size="sm">
-                Configured
-              </Badge>
-            ) : (
-              <Badge variant="current" size="sm">
-                Action Required
-              </Badge>
-            )}
+            {mounted &&
+              (configured ? (
+                <Badge variant="improved" size="sm">
+                  Configured
+                </Badge>
+              ) : (
+                <Badge variant="current" size="sm">
+                  Action Required
+                </Badge>
+              ))}
           </CardTitle>
         </div>
         <CardDescription>
@@ -97,8 +104,14 @@ export function ApiConfigForm({ className, ...props }: ApiConfigFormProps) {
       <CardContent className="space-y-6">
         {/* Provider Presets Selector */}
         <div className="space-y-2">
-          <label className="text-sm font-medium text-text-primary">Provider Preset</label>
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2">
+          <span id="provider-preset-label" className="block text-sm font-medium text-text-primary">
+            Provider Preset
+          </span>
+          <div
+            role="group"
+            aria-labelledby="provider-preset-label"
+            className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2"
+          >
             {(Object.keys(PROVIDER_PRESETS) as AIProvider[]).map((pKey) => {
               const preset = PROVIDER_PRESETS[pKey];
               const isSelected = provider === pKey;
@@ -132,7 +145,7 @@ export function ApiConfigForm({ className, ...props }: ApiConfigFormProps) {
               <a
                 href={currentPreset.helpUrl}
                 target="_blank"
-                rel="noreferrer"
+                rel="noopener noreferrer"
                 className="text-xs text-accent-info hover:underline inline-flex items-center gap-1"
                 aria-label={`Get ${currentPreset.name} API Key`}
               >

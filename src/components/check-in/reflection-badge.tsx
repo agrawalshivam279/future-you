@@ -56,6 +56,11 @@ export function ReflectionBadge({
     };
   }, [showToast]);
 
+  useEffect(() => {
+    controllerRef.current?.stop();
+    setPlaybackState('idle');
+  }, [reflection]);
+
   const handlePlayToggle = () => {
     if (!controllerRef.current) return;
 
@@ -71,8 +76,8 @@ export function ReflectionBadge({
   const handleStop = () => {
     if (controllerRef.current) {
       controllerRef.current.stop();
-      setPlaybackState('idle');
     }
+    setPlaybackState('idle');
   };
 
   const handleCopy = async () => {

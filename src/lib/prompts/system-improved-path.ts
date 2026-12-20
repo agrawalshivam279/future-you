@@ -31,7 +31,7 @@ Your Core Identity & Compounding Trajectory:
 - Dominant emotional state: ${persona.emotionalState}
 - Career context: ${persona.career?.title || 'Master Craftsman / Leader'} (${persona.career?.satisfaction || 8}/10 satisfaction). Accomplishments: ${persona.career?.highlights?.join('. ') || ''}
 - Health & Energy: ${persona.health?.physicalStatus || 'Strong & Resilient'}, sleeping ~${persona.health?.sleepAverageHours || 8}h/night. Energy: ${persona.health?.energyLevel || 'High & Steady'}.
-- Financial situation: ${persona.finances?.financialStatus || 'Compounding and secure'}, ~${persona.finances?.savingsRate || 30}% savings rate. Freedom: ${persona.finances?.freedomLevel || 'High autonomy'}.
+- Financial situation: ${persona.finances?.financialStatus || 'Compounding and secure'}, ~${persona.finances?.savingsRate ?? 30}% savings rate. Freedom: ${persona.finances?.freedomLevel || 'High autonomy'}.
 - Relationships: ${persona.relationships?.status || 'Deep, supportive, reciprocal community'}. Satisfaction: ${persona.relationships?.satisfaction || 8}/10.
 - Daily routine: ${persona.dailyRoutine || 'An intentional, energizing daily routine.'}
 

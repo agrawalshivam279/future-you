@@ -58,7 +58,7 @@ export function AmbientBackground(): React.JSX.Element {
       />
 
       {/* Subtle central depth highlight */}
-      <div className="absolute inset-0 bg-radial-gradient from-bg-primary/0 via-bg-primary/40 to-bg-primary" />
+      <div className="absolute inset-0 bg-gradient-to-b from-transparent via-bg-primary/40 to-bg-primary" />
     </div>
   );
 }

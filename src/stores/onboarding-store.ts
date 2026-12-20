@@ -133,7 +133,7 @@ export const useOnboardingStore = create<OnboardingState>()(
       ...INITIAL_STATE,
 
       setCurrentStep: (step: number) =>
-        set({ currentStep: Math.max(1, Math.min(6, step)) }),
+        set({ currentStep: Number.isFinite(step) ? Math.max(1, Math.min(6, Math.round(step))) : 1 }),
 
       nextStep: () =>
         set((state) => ({ currentStep: Math.min(6, state.currentStep + 1) })),
@@ -142,7 +142,7 @@ export const useOnboardingStore = create<OnboardingState>()(
         set((state) => ({ currentStep: Math.max(1, state.currentStep - 1) })),
 
       updateBasics: (name: string, age: number) =>
-        set({ name: name.trim(), age }),
+        set((state) => ({ name: name.trim(), age: Number.isFinite(age) ? age : state.age })),
 
       updateGoals: (goalsUpdate: Partial<GoalsData>) =>
         set((state) => ({ goals: { ...state.goals, ...goalsUpdate } })),

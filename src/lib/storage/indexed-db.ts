@@ -4,7 +4,6 @@ const DEFAULT_DB_NAME = 'future-you-db';
 const DEFAULT_STORE_NAME = 'chat';
 const DB_VERSION = 1;
 
-// Track open database handles and reset callbacks so deleteDatabase never blocks on stale handles
 const activeConnections = new Map<string, Set<{ db: IDBDatabase | null; reset: () => void }>>();
 
 function registerConnection(
@@ -19,10 +18,6 @@ function registerConnection(
 /**
  * Creates a Promise-based StateStorage adapter backed by browser IndexedDB.
  * Fallback to in-memory storage if IndexedDB is not available in the environment.
- *
- * @param dbName - Name of the IndexedDB database
- * @param storeName - Name of the object store
- * @returns StateStorage interface for Zustand persist middleware
  */
 export function createIndexedDBStorage(
   dbName: string = DEFAULT_DB_NAME,
@@ -79,6 +74,11 @@ export function createIndexedDBStorage(
         dbPromise = null;
         reject(request.error);
       };
+
+      request.onblocked = () => {
+        dbPromise = null;
+        reject(new Error('IndexedDB open request was blocked by another tab.'));
+      };
     });
 
     return dbPromise;
@@ -100,8 +100,9 @@ export function createIndexedDBStorage(
           request.onsuccess = () => {
             resolve(request.result !== undefined ? (request.result as string) : null);
           };
-
           request.onerror = () => reject(request.error);
+          transaction.onerror = () => reject(transaction.error);
+          transaction.onabort = () => reject(transaction.error || new Error('IndexedDB read aborted'));
         });
       } catch {
         return memoryFallback.get(key) ?? null;
@@ -123,6 +124,8 @@ export function createIndexedDBStorage(
 
           request.onsuccess = () => resolve();
           request.onerror = () => reject(request.error);
+          transaction.onerror = () => reject(transaction.error);
+          transaction.onabort = () => reject(transaction.error || new Error('IndexedDB write aborted'));
         });
       } catch {
         memoryFallback.set(key, value);
@@ -144,6 +147,8 @@ export function createIndexedDBStorage(
 
           request.onsuccess = () => resolve();
           request.onerror = () => reject(request.error);
+          transaction.onerror = () => reject(transaction.error);
+          transaction.onabort = () => reject(transaction.error || new Error('IndexedDB delete aborted'));
         });
       } catch {
         memoryFallback.delete(key);
@@ -154,8 +159,6 @@ export function createIndexedDBStorage(
 
 /**
  * Permanently deletes the specified IndexedDB database after closing any active handles.
- *
- * @param dbName - Database name to delete
  */
 export async function clearIndexedDBDatabase(
   dbName: string = DEFAULT_DB_NAME

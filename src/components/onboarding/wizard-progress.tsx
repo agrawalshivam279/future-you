@@ -93,7 +93,7 @@ export function WizardProgress({
                     'relative z-10 w-8 h-8 rounded-full flex items-center justify-center text-xs font-semibold',
                     'transition-all duration-200 outline-none',
                     isCompleted &&
-                      'bg-accent-improved text-bg-primary hover:opacity-90 cursor-pointer shadow-sm',
+                      'bg-accent-improved text-bg-primary hover:opacity-90 cursor-pointer shadow-sm focus-visible:ring-2 focus-visible:ring-accent-improved focus-visible:ring-offset-2 focus-visible:ring-offset-bg-primary',
                     isCurrent &&
                       'bg-bg-primary border-2 border-accent-improved text-accent-improved ring-4 ring-accent-improved/15',
                     isUpcoming &&

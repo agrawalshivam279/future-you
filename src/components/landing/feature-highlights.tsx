@@ -68,12 +68,12 @@ export function FeatureHighlights(): React.JSX.Element {
               ? 'bg-accent-current/10 text-accent-current border-accent-current/30'
               : feature.accent === 'improved'
               ? 'bg-accent-improved/10 text-accent-improved border-accent-improved/30'
-              : 'bg-primary-500/10 text-primary-400 border-primary-500/30';
+              : 'bg-accent-info/10 text-accent-info border-accent-info/30';
 
           return (
             <Card
               key={feature.title}
-              className="p-6 transition-all duration-200 hover:border-border-secondary hover:bg-bg-secondary/40"
+              className="p-6 transition-all duration-200 hover:border-border-focus hover:bg-bg-secondary/40"
             >
               <div className="flex items-start gap-4">
                 <div

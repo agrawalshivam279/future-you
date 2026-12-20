@@ -1,10 +1,10 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { AlertCircle } from 'lucide-react';
 import { useOnboardingStore } from '@/stores';
-import { validateStep } from '@/lib/validation';
+import { validateStep, validateAll } from '@/lib/validation';
 import { WizardProgress } from './wizard-progress';
 import { StepWrapper } from './step-wrapper';
 import { WizardNav } from './wizard-nav';
@@ -27,31 +27,46 @@ export interface OnboardingWizardProps {
 /**
  * Main coordinator for the 6-step Future You onboarding flow.
  * Manages step sequence, directional transitions, progress synchronization, and step content slots.
- *
- * @param props - OnboardingWizard component properties
- * @returns JSX Element rendering the complete onboarding wizard
  */
 export function OnboardingWizard({
   className,
   onComplete,
 }: OnboardingWizardProps): React.JSX.Element {
-  const {
-    currentStep,
-    nextStep,
-    prevStep,
-    setCurrentStep,
-    getOnboardingData,
-    setCompleted,
-  } = useOnboardingStore();
+  const currentStep = useOnboardingStore((state) => state.currentStep);
+  const nextStep = useOnboardingStore((state) => state.nextStep);
+  const prevStep = useOnboardingStore((state) => state.prevStep);
+  const setCurrentStep = useOnboardingStore((state) => state.setCurrentStep);
+  const getOnboardingData = useOnboardingStore((state) => state.getOnboardingData);
+  const setCompleted = useOnboardingStore((state) => state.setCompleted);
   const router = useRouter();
+
+  const [mounted, setMounted] = useState<boolean>(false);
   const [direction, setDirection] = useState<number>(0);
   const [stepErrors, setStepErrors] = useState<string[]>([]);
 
-  const currentMeta = ONBOARDING_STEPS[currentStep - 1] || ONBOARDING_STEPS[0];
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  const safeStep = currentStep;
+  const currentMeta = ONBOARDING_STEPS[safeStep - 1] || ONBOARDING_STEPS[0];
+
+  if (!mounted) {
+    return (
+      <div
+        aria-busy="true"
+        aria-label="Loading onboarding wizard"
+        className={cn('w-full max-w-3xl mx-auto space-y-6 sm:space-y-8', className)}
+      >
+        <div className="h-12 rounded-xl bg-bg-secondary border border-border-primary animate-pulse" />
+        <div className="h-80 rounded-2xl bg-bg-secondary border border-border-primary animate-pulse" />
+      </div>
+    );
+  }
 
   const handleNext = () => {
     const data = getOnboardingData();
-    const result = validateStep(currentStep, data);
+    const result = validateStep(safeStep, data);
 
     if (!result.isValid) {
       setStepErrors(result.errors);
@@ -59,10 +74,19 @@ export function OnboardingWizard({
     }
 
     setStepErrors([]);
-    if (currentStep < TOTAL_STEPS) {
+    if (safeStep < TOTAL_STEPS) {
       setDirection(1);
       nextStep();
     } else {
+      const fullValidation = validateAll(data);
+      if (!fullValidation.isValid) {
+        const firstInvalidStep = Number(Object.keys(fullValidation.errorsByStep)[0]);
+        setDirection(-1);
+        setCurrentStep(firstInvalidStep);
+        setStepErrors(fullValidation.errorsByStep[firstInvalidStep] || []);
+        return;
+      }
+
       setCompleted(true);
       onComplete?.();
       router.push('/generate');
@@ -71,47 +95,44 @@ export function OnboardingWizard({
 
   const handleBack = () => {
     setStepErrors([]);
-    if (currentStep > 1) {
+    if (safeStep > 1) {
       setDirection(-1);
       prevStep();
     }
   };
 
   const handleStepClick = (targetStep: number) => {
-    if (targetStep !== currentStep) {
+    if (targetStep !== safeStep) {
       setStepErrors([]);
-      setDirection(targetStep > currentStep ? 1 : -1);
+      setDirection(targetStep > safeStep ? 1 : -1);
       setCurrentStep(targetStep);
     }
   };
 
   return (
     <div className={cn('w-full max-w-3xl mx-auto space-y-6 sm:space-y-8', className)}>
-      {/* Step Progress Stepper */}
       <WizardProgress
-        currentStep={currentStep}
+        currentStep={safeStep}
         totalSteps={TOTAL_STEPS}
         onStepClick={handleStepClick}
       />
 
-      {/* Animated Step Container */}
       <StepWrapper
-        stepNumber={currentStep}
+        stepNumber={safeStep}
         title={currentMeta.title}
         subtitle={currentMeta.subtitle}
         description={currentMeta.description}
         direction={direction}
       >
         <div className="py-4 min-h-[220px]">
-          {currentStep === 1 && <GoalsStep />}
-          {currentStep === 2 && <HabitsStep />}
-          {currentStep === 3 && <TimeStep />}
-          {currentStep === 4 && <MoneyStep />}
-          {currentStep === 5 && <SkillsStep />}
-          {currentStep === 6 && <FearsValuesStep />}
+          {safeStep === 1 && <GoalsStep />}
+          {safeStep === 2 && <HabitsStep />}
+          {safeStep === 3 && <TimeStep />}
+          {safeStep === 4 && <MoneyStep />}
+          {safeStep === 5 && <SkillsStep />}
+          {safeStep === 6 && <FearsValuesStep />}
         </div>
 
-        {/* Step Validation Alert */}
         {stepErrors.length > 0 && (
           <div
             role="alert"
@@ -130,9 +151,8 @@ export function OnboardingWizard({
           </div>
         )}
 
-        {/* Step Navigation Controls */}
         <WizardNav
-          currentStep={currentStep}
+          currentStep={safeStep}
           totalSteps={TOTAL_STEPS}
           onBack={handleBack}
           onNext={handleNext}

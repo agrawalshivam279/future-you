@@ -106,14 +106,19 @@ export const useSettingsStore = create<SettingsState>()(
 
       setModelName: (modelName: string) => set({ modelName: modelName.trim() }),
 
-      setTemperature: (temperature: number) => set({ temperature }),
+      setTemperature: (temperature: number) =>
+        set({ temperature: Number.isFinite(temperature) ? Math.max(0, Math.min(2, temperature)) : 0.7 }),
 
-      setMaxTokens: (maxTokens: number) => set({ maxTokens }),
+      setMaxTokens: (maxTokens: number) =>
+        set({ maxTokens: Number.isFinite(maxTokens) ? Math.max(1, Math.min(128000, Math.round(maxTokens))) : 4096 }),
 
       resetSettings: () => set(DEFAULT_STATE),
 
       isConfigured: () => {
-        const { provider, apiKey } = get();
+        const { provider, apiKey, baseURL, modelName } = get();
+        if (!baseURL.trim() || !modelName.trim()) {
+          return false;
+        }
         if (provider === 'freellmapi') {
           return true; // Local/FreeLLMAPI can function without explicit key
         }

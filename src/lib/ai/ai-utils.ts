@@ -16,7 +16,7 @@ export interface TokenUsage {
 }
 
 /**
- * Resolves active AI settings, ensuring credentials are configured.
+ * Resolves active AI settings, ensuring credentials, baseURL, and modelName are configured.
  *
  * @param customSettings - Optional overrides provided by caller
  * @returns Configured AISettings object
@@ -25,6 +25,12 @@ export function resolveAISettings(customSettings?: AISettings): AISettings {
   if (customSettings) {
     if (customSettings.provider !== 'freellmapi' && !customSettings.apiKey?.trim()) {
       throw new Error('API key is required for the selected AI provider.');
+    }
+    if (!customSettings.baseURL?.trim()) {
+      throw new Error('Base URL is required for the selected AI provider.');
+    }
+    if (!customSettings.modelName?.trim()) {
+      throw new Error('Model name is required for the selected AI provider.');
     }
     return customSettings;
   }
@@ -53,22 +59,22 @@ export function resolveAISettings(customSettings?: AISettings): AISettings {
  */
 export function formatAIError(error: unknown, modelName: string): Error {
   if (error instanceof Error) {
-    if (error.name === 'AbortError' || error.message.toLowerCase().includes('abort')) {
-      return new Error('Generation cancelled by user.');
-    }
-
     const msg = error.message.toLowerCase();
-    if (msg.includes('401') || msg.includes('unauthorized') || msg.includes('invalid api key')) {
-      return new Error('Invalid API key. Please check your credentials in Settings.');
-    }
-    if (msg.includes('404') || msg.includes('not found')) {
-      return new Error(`Model '${modelName}' not found or endpoint URL is incorrect.`);
-    }
-    if (msg.includes('429') || msg.includes('quota')) {
-      return new Error('Rate limit or billing quota exceeded for this API key.');
-    }
+
     if (msg.includes('timeout') || msg.includes('timed out')) {
       return new Error('AI generation timed out. Please try again.');
+    }
+    if (error.name === 'AbortError' || msg.includes('abort') || msg.includes('cancelled')) {
+      return new Error('Generation cancelled by user.');
+    }
+    if (/\b401\b/.test(msg) || msg.includes('unauthorized') || msg.includes('invalid api key')) {
+      return new Error('Invalid API key. Please check your credentials in Settings.');
+    }
+    if (/\b404\b/.test(msg) || msg.includes('not found')) {
+      return new Error(`Model '${modelName}' not found or endpoint URL is incorrect.`);
+    }
+    if (/\b429\b/.test(msg) || msg.includes('quota') || msg.includes('rate limit')) {
+      return new Error('Rate limit or billing quota exceeded for this API key.');
     }
     return error;
   }
@@ -84,17 +90,25 @@ export function formatAIError(error: unknown, modelName: string): Error {
  */
 export function isRetryableAIError(error: unknown): boolean {
   if (error instanceof Error) {
-    if (error.name === 'AbortError' || error.message.toLowerCase().includes('abort')) {
-      return false;
-    }
     const msg = error.message.toLowerCase();
-    if (msg.includes('invalid api key') || msg.includes('401') || msg.includes('unauthorized')) {
+    if (msg.includes('timeout') || msg.includes('timed out')) {
+      return true;
+    }
+    if (error.name === 'AbortError' || msg.includes('abort') || msg.includes('cancelled')) {
       return false;
     }
-    if (msg.includes('not found') || msg.includes('404')) {
-      return false;
-    }
-    if (msg.includes('not configured')) {
+    if (
+      /\b400\b/.test(msg) ||
+      /\b401\b/.test(msg) ||
+      /\b403\b/.test(msg) ||
+      /\b404\b/.test(msg) ||
+      msg.includes('invalid api key') ||
+      msg.includes('unauthorized') ||
+      msg.includes('not found') ||
+      msg.includes('not configured') ||
+      msg.includes('billing quota') ||
+      msg.includes('insufficient_quota')
+    ) {
       return false;
     }
     return true;
@@ -103,7 +117,7 @@ export function isRetryableAIError(error: unknown): boolean {
 }
 
 /**
- * Pause execution for specified milliseconds, respecting AbortSignal.
+ * Pause execution for specified milliseconds, respecting AbortSignal and cleaning up listeners.
  *
  * @param ms - Sleep duration in milliseconds
  * @param signal - Optional AbortSignal
@@ -116,17 +130,16 @@ export function sleepWithSignal(ms: number, signal?: AbortSignal): Promise<void>
       return;
     }
 
+    const onAbort = () => {
+      clearTimeout(timeout);
+      reject(new Error('Generation cancelled by user.'));
+    };
+
     const timeout = setTimeout(() => {
+      signal?.removeEventListener('abort', onAbort);
       resolve();
     }, ms);
 
-    signal?.addEventListener(
-      'abort',
-      () => {
-        clearTimeout(timeout);
-        reject(new Error('Generation cancelled by user.'));
-      },
-      { once: true }
-    );
+    signal?.addEventListener('abort', onAbort, { once: true });
   });
 }

@@ -82,17 +82,15 @@ export function ToastProvider({ children }: ToastProviderProps): React.JSX.Eleme
       {children}
 
       {/* Floating Toasts Viewport */}
-      <div
-        aria-live="polite"
-        className="fixed bottom-4 right-4 z-50 flex flex-col gap-2.5 max-w-sm w-full pointer-events-none px-4 sm:px-0"
-      >
+      <div className="fixed bottom-4 right-4 z-50 flex flex-col gap-2.5 max-w-sm w-full pointer-events-none px-4 sm:px-0">
         {toasts.map((toast) => (
           <div
             key={toast.id}
             role={toast.type === 'error' ? 'alert' : 'status'}
+            aria-live={toast.type === 'error' ? 'assertive' : 'polite'}
             className={cn(
               'pointer-events-auto flex items-start gap-3 p-4 rounded-xl border shadow-xl bg-bg-secondary text-text-primary text-sm',
-              'animate-in slide-in-from-bottom-5 duration-200 transition-all border-border-primary'
+              'transition-all duration-200 border-border-primary'
             )}
           >
             {iconMap[toast.type || 'info']}

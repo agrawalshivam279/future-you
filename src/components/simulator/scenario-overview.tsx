@@ -12,6 +12,12 @@ export interface ScenarioOverviewProps {
   onDelete: () => void;
 }
 
+const HORIZON_LABELS: Record<string, string> = {
+  immediate: 'Immediate (< 1 month)',
+  '6months': 'Medium (3–6 months)',
+  '1year': 'Long-term (1 year+)',
+};
+
 /**
  * Renders the top overview card for an evaluated decision scenario,
  * showing domain, time horizon, timestamp, and delete action.
@@ -21,6 +27,12 @@ export function ScenarioOverview({
   evaluation,
   onDelete,
 }: ScenarioOverviewProps): React.JSX.Element {
+  const parsedDate = new Date(evaluation.evaluatedAt);
+  const formattedDate = Number.isNaN(parsedDate.getTime())
+    ? 'Unknown date'
+    : parsedDate.toLocaleDateString();
+  const horizonLabel = HORIZON_LABELS[scenario.timeHorizon] ?? scenario.timeHorizon;
+
   return (
     <div className="p-5 rounded-xl bg-bg-secondary border border-border-primary flex flex-col sm:flex-row sm:items-center justify-between gap-4">
       <div className="space-y-1.5">
@@ -29,10 +41,10 @@ export function ScenarioOverview({
             {scenario.primaryDomain}
           </Badge>
           <Badge variant="neutral" size="sm">
-            Horizon: {scenario.timeHorizon}
+            Horizon: {horizonLabel}
           </Badge>
           <span className="text-[11px] text-text-tertiary">
-            Evaluated: {new Date(evaluation.evaluatedAt).toLocaleDateString()}
+            Evaluated: {formattedDate}
           </span>
         </div>
         <h2 className="text-lg sm:text-xl font-bold text-text-primary">

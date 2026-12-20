@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { Download, Copy, FileCode, Check } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
@@ -30,6 +30,13 @@ export function ShareActions({
   const { showToast } = useToast();
   const [activeAction, setActiveAction] = useState<'png' | 'svg' | 'clipboard' | null>(null);
   const [copied, setCopied] = useState(false);
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    };
+  }, []);
 
   const handleDownload = async (format: 'png' | 'svg') => {
     setActiveAction(format);
@@ -63,7 +70,8 @@ export function ShareActions({
         message: 'Card image copied. You can paste it into any app or message.',
         type: 'success',
       });
-      setTimeout(() => setCopied(false), 2500);
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = setTimeout(() => setCopied(false), 2500);
       onExportSuccess?.('clipboard');
     } catch (error) {
       showToast({

@@ -79,11 +79,15 @@ export function ShareableCard({
 
   /** Format values with financial masking if enabled */
   const formatHabitValue = (value: string | number, isFinancial?: boolean): string => {
-    if (privacy.maskFinances && (isFinancial || String(value).includes('$'))) {
+    const str = String(value);
+    if (privacy.maskFinances && (isFinancial || /[$€£₹¥]/.test(str))) {
       return '••••••';
     }
-    return String(value);
+    return str;
   };
+
+  const redactText = (text: string): string =>
+    privacy.maskFinances ? text.replace(/[$€£₹¥]\s?\d[\d,.]*(?:\s?[kKmMbB])?/g, '••••••') : text;
 
   return (
     <div
@@ -129,7 +133,7 @@ export function ShareableCard({
           Target Trajectory
         </span>
         <h3 className="text-base sm:text-lg font-bold text-white tracking-tight mt-0.5 line-clamp-2">
-          {data.primaryGoal}
+          {redactText(data.primaryGoal)}
         </h3>
       </div>
 
@@ -144,7 +148,7 @@ export function ShareableCard({
               </span>
             </div>
             <p className="text-xs sm:text-sm font-medium text-zinc-200 line-clamp-2">
-              {data.improvedHeadline}
+              {redactText(data.improvedHeadline)}
             </p>
           </div>
         )}
@@ -158,7 +162,7 @@ export function ShareableCard({
               </span>
             </div>
             <p className="text-xs sm:text-sm font-medium text-zinc-300 line-clamp-2">
-              {data.currentHeadline}
+              {redactText(data.currentHeadline)}
             </p>
           </div>
         )}
@@ -168,7 +172,7 @@ export function ShareableCard({
           <div className="p-3 rounded-xl bg-white/[0.03] border border-white/5 flex items-start gap-2.5">
             <Quote className="w-4 h-4 text-emerald-400 flex-shrink-0 mt-0.5" />
             <p className="text-xs italic text-zinc-300 line-clamp-2">
-              &ldquo;{data.improvedQuote}&rdquo;
+              &ldquo;{redactText(data.improvedQuote)}&rdquo;
             </p>
           </div>
         )}

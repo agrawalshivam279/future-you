@@ -11,38 +11,23 @@ export interface UsePersonaChatOptions {
 }
 
 export interface UsePersonaChatReturn {
-  /** Active persona trajectory identifier */
   activePersona: PersonaId;
-  /** Set active persona */
   setActivePersona: (id: PersonaId) => void;
-  /** Active persona data model */
   currentPersonaData: Persona | null;
-  /** Transcript messages for active persona */
   messages: ChatMessage[];
-  /** Whether the AI is currently streaming response tokens */
   isLoading: boolean;
-  /** Conversational or network error message */
   error: string | null;
-  /** Clear error message */
   clearError: () => void;
-  /** Send a new prompt to the active persona */
   sendMessage: (content: string) => Promise<void>;
-  /** Clear chat history for the active persona */
   clearChat: () => void;
-  /** Currently speaking message identifier for TTS */
   speakingMessageId: string | null;
-  /** Trigger text-to-speech reading using browser Web Speech API */
   speakMessage: (text: string, messageId?: string) => void;
-  /** Stop active text-to-speech audio playback */
   stopSpeaking: () => void;
 }
 
 /**
  * Custom hook orchestrating the full streaming persona chat experience,
  * integrating useChatStore, useLifeModelStore, and browser TTS.
- *
- * @param options - Configuration options
- * @returns State and controller methods for persona conversation
  */
 export function usePersonaChat({
   initialPersonaId = 'improved',
@@ -51,6 +36,8 @@ export function usePersonaChat({
   const [speakingMessageId, setSpeakingMessageId] = useState<string | null>(null);
 
   const abortControllerRef = useRef<AbortController | null>(null);
+  const activeUtteranceRef = useRef<SpeechSynthesisUtterance | null>(null);
+  const isMountedRef = useRef(true);
 
   const conversations = useChatStore((state) => state.conversations);
   const isLoading = useChatStore((state) => state.isStreaming);
@@ -70,21 +57,28 @@ export function usePersonaChat({
       ? lifeModel?.currentPath ?? null
       : lifeModel?.improvedPath ?? null;
 
-  const setActivePersona = useCallback((id: PersonaId) => {
-    if (abortControllerRef.current) {
-      abortControllerRef.current.abort();
-      abortControllerRef.current = null;
-    }
-    useChatStore.getState().setActivePersona(id);
-    setActivePersonaState(id);
-  }, []);
-
   const stopSpeaking = useCallback(() => {
+    activeUtteranceRef.current = null;
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
       window.speechSynthesis.cancel();
     }
-    setSpeakingMessageId(null);
+    if (isMountedRef.current) {
+      setSpeakingMessageId(null);
+    }
   }, []);
+
+  const setActivePersona = useCallback(
+    (id: PersonaId) => {
+      if (abortControllerRef.current) {
+        abortControllerRef.current.abort();
+        abortControllerRef.current = null;
+      }
+      stopSpeaking();
+      useChatStore.setState({ activePersona: id, isStreaming: false });
+      setActivePersonaState(id);
+    },
+    [stopSpeaking]
+  );
 
   const speakMessage = useCallback(
     (text: string, messageId?: string) => {
@@ -96,7 +90,6 @@ export function usePersonaChat({
         return;
       }
 
-      // If already speaking this message, toggle off
       if (speakingMessageId && (!messageId || speakingMessageId === messageId)) {
         stopSpeaking();
         return;
@@ -105,13 +98,20 @@ export function usePersonaChat({
       window.speechSynthesis.cancel();
 
       const utterance = new SpeechSynthesisUtterance(text);
+      activeUtteranceRef.current = utterance;
       setSpeakingMessageId(messageId || 'active');
 
       utterance.onend = () => {
-        setSpeakingMessageId(null);
+        if (activeUtteranceRef.current === utterance && isMountedRef.current) {
+          activeUtteranceRef.current = null;
+          setSpeakingMessageId(null);
+        }
       };
       utterance.onerror = () => {
-        setSpeakingMessageId(null);
+        if (activeUtteranceRef.current === utterance && isMountedRef.current) {
+          activeUtteranceRef.current = null;
+          setSpeakingMessageId(null);
+        }
       };
 
       window.speechSynthesis.speak(utterance);
@@ -126,16 +126,9 @@ export function usePersonaChat({
       if (!trimmed || store.isStreaming || !currentPersonaData) return;
 
       store.setError(null);
-
       const historySnapshot = store.conversations[activePersona] || [];
 
-      // Add user message to conversation history
-      store.addMessage(activePersona, {
-        role: 'user',
-        content: trimmed,
-      });
-
-      // Add placeholder assistant message marked as streaming
+      store.addMessage(activePersona, { role: 'user', content: trimmed });
       const assistantPlaceholder = store.addMessage(activePersona, {
         role: 'assistant',
         content: '',
@@ -144,30 +137,30 @@ export function usePersonaChat({
 
       const abortController = new AbortController();
       abortControllerRef.current = abortController;
+      // Mark streaming active immediately to block duplicate sends during TTFT latency
+      useChatStore.setState({ isStreaming: true });
 
       try {
-        await chatWithPersona(
-          activePersona,
-          trimmed,
-          currentPersonaData,
-          onboardingData,
-          {
-            signal: abortController.signal,
-            chatHistory: historySnapshot,
-            onToken: (token) => {
-              useChatStore
-                .getState()
-                .appendStreamingToken(activePersona, assistantPlaceholder.id, token);
-            },
-          }
-        );
+        await chatWithPersona(activePersona, trimmed, currentPersonaData, onboardingData, {
+          signal: abortController.signal,
+          chatHistory: historySnapshot,
+          onToken: (token) => {
+            if (abortController.signal.aborted || abortControllerRef.current !== abortController) {
+              return;
+            }
+            useChatStore
+              .getState()
+              .appendStreamingToken(activePersona, assistantPlaceholder.id, token);
+          },
+        });
 
-        useChatStore.getState().finishStreaming(activePersona, assistantPlaceholder.id);
+        const isActive = abortControllerRef.current === abortController;
+        useChatStore.getState().finishStreaming(activePersona, assistantPlaceholder.id, isActive);
       } catch (err) {
+        const isActive = abortControllerRef.current === abortController;
         const currentStore = useChatStore.getState();
-        currentStore.finishStreaming(activePersona, assistantPlaceholder.id);
+        currentStore.finishStreaming(activePersona, assistantPlaceholder.id, isActive);
 
-        // Remove empty assistant placeholder if no tokens were streamed before error/abort
         const targetMsg = currentStore.conversations[activePersona]?.find(
           (m) => m.id === assistantPlaceholder.id
         );
@@ -186,7 +179,7 @@ export function usePersonaChat({
           abortController.signal.aborted ||
           (err instanceof Error &&
             (err.name === 'AbortError' || err.message.toLowerCase().includes('cancelled')));
-        if (isAborted) {
+        if (isAborted || !isActive) {
           return;
         }
 
@@ -206,18 +199,26 @@ export function usePersonaChat({
   );
 
   const clearChat = useCallback(() => {
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+      abortControllerRef.current = null;
+    }
+    stopSpeaking();
     useChatStore.getState().clearChat(activePersona);
-  }, [activePersona]);
+  }, [activePersona, stopSpeaking]);
 
   const clearError = useCallback(() => {
     useChatStore.getState().setError(null);
   }, []);
 
-  // Cleanup abort controller and speech synthesis on unmount
   useEffect(() => {
+    isMountedRef.current = true;
     return () => {
+      isMountedRef.current = false;
+      activeUtteranceRef.current = null;
       if (abortControllerRef.current) {
         abortControllerRef.current.abort();
+        abortControllerRef.current = null;
       }
       if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
         window.speechSynthesis.cancel();

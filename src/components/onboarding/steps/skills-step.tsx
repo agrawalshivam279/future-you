@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { GraduationCap, Sparkles, Briefcase, Smile, TrendingUp } from 'lucide-react';
+import { Briefcase, Smile, TrendingUp } from 'lucide-react';
 import { useOnboardingStore } from '@/stores';
 import { GoalListBuilder } from './goal-list-builder';
 import { Input } from '@/components/ui/input';

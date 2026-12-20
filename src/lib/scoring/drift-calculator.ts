@@ -14,9 +14,6 @@ import {
   HabitLever,
 } from '@/types';
 
-/**
- * Flexible baseline inputs structure supporting partial or full onboarding data.
- */
 export interface BaselineHabitInputs {
   habits?: Partial<HabitsData>;
   time?: Partial<TimeData>;
@@ -42,12 +39,6 @@ export function frequencyToDays(freq: ExerciseFrequency): number {
 
 /**
  * Computes directional progress ratio from baseline to target.
- *
- * @param actual - Recorded user value
- * @param baseline - Starting baseline value
- * @param target - Desired goal value from Improved Path
- * @param isLowerBetter - Inverted metric flag (e.g., screen time where less is better)
- * @returns Normalized progress multiplier (1.0 = target, 0.0 = baseline)
  */
 export function computeProgress(
   actual: number,
@@ -55,6 +46,10 @@ export function computeProgress(
   target: number,
   isLowerBetter = false
 ): number {
+  if (!Number.isFinite(actual) || !Number.isFinite(baseline) || !Number.isFinite(target)) {
+    return 0;
+  }
+
   if (isLowerBetter) {
     if (baseline <= target) {
       return actual <= target ? 1.0 : 0.0;
@@ -83,54 +78,66 @@ export function determineStatus(percentage: number): DriftStatus {
 }
 
 /**
+ * Resolves a realistic target from a habit lever while ignoring extreme default UI slider bounds
+ * (e.g., 12h sleep max, 0h screen min, 100% savings max).
+ */
+function resolveLeverTarget(
+  lever: HabitLever | undefined,
+  bound: 'min' | 'max',
+  fallback: number,
+  isRealistic: (val: number) => boolean
+): number {
+  if (!lever) return fallback;
+  const candidate = lever[bound];
+  if (typeof candidate === 'number' && Number.isFinite(candidate) && isRealistic(candidate)) {
+    return candidate;
+  }
+  return fallback;
+}
+
+/**
  * Calculates per-habit drift vectors comparing a check-in log against baseline and target values.
- *
- * @param log - The user checkpoint log
- * @param baselineInputs - Optional onboarding survey inputs for baseline references
- * @param habitLevers - Optional habit levers from the LifeModel for dynamic targets
- * @returns Array of evaluated HabitDriftVectors
  */
 export function calculateHabitDriftVectors(
   log: CheckInLog,
   baselineInputs?: BaselineHabitInputs,
   habitLevers?: HabitLever[]
 ): HabitDriftVector[] {
-  // Find dynamic lever targets if present, otherwise default to grounded standards
-  const findLever = (id: string) => habitLevers?.find((l) => l.id.includes(id));
+  const findLever = (id: string) =>
+    habitLevers?.find((l) => typeof l?.id === 'string' && l.id.includes(id));
 
-  // 1. Sleep Hours (Higher is better)
+  // 1. Sleep Hours (Higher is better, ignore slider ceiling > 10h)
   const sleepBaseline = baselineInputs?.habits?.sleepHours ?? 6.5;
-  const sleepTarget = findLever('sleep')?.max ?? 8.0;
-  const sleepProgress = computeProgress(log.sleepHours, sleepBaseline, sleepTarget);
-  const sleepDriftPct = Math.round(sleepProgress * 1000) / 10;
+  const sleepTarget = resolveLeverTarget(findLever('sleep'), 'max', 8.0, (v) => v >= 6 && v <= 10);
+  const sleepDriftPct = Math.round(computeProgress(log.sleepHours, sleepBaseline, sleepTarget) * 1000) / 10;
 
   // 2. Physical Exercise (Higher is better)
   const exerciseBaselineFreq = baselineInputs?.habits?.exerciseFrequency ?? 'rarely';
   const exerciseBaseline = frequencyToDays(exerciseBaselineFreq);
-  const exerciseTarget = 5.0; // Standard compounding target: ~5 days/week
+  const exerciseTarget = 5.0;
   const exerciseActual = frequencyToDays(log.exerciseFrequency);
-  const exerciseProgress = computeProgress(exerciseActual, exerciseBaseline, exerciseTarget);
-  const exerciseDriftPct = Math.round(exerciseProgress * 1000) / 10;
+  const exerciseDriftPct =
+    Math.round(computeProgress(exerciseActual, exerciseBaseline, exerciseTarget) * 1000) / 10;
 
-  // 3. Screen Time (Lower is better)
+  // 3. Screen Time (Lower is better, ignore 0h slider floor)
   const screenBaseline = baselineInputs?.habits?.screenTime ?? 5.0;
-  const screenTarget = findLever('screen')?.min ?? 2.0;
-  const screenProgress = computeProgress(log.screenTimeHoursPerDay, screenBaseline, screenTarget, true);
-  const screenDriftPct = Math.round(screenProgress * 1000) / 10;
+  const screenTarget = resolveLeverTarget(findLever('screen'), 'min', 2.0, (v) => v >= 0.5 && v <= 6);
+  const screenDriftPct =
+    Math.round(computeProgress(log.screenTimeHoursPerDay, screenBaseline, screenTarget, true) * 1000) / 10;
 
   // 4. Deep Work (Higher is better)
   const studyHrs = baselineInputs?.time?.studyHoursPerWeek ?? 5;
   const workHrs = baselineInputs?.time?.workHoursPerWeek ?? 35;
   const deepWorkBaseline = Math.min(25, Math.max(10, studyHrs + Math.round(workHrs * 0.3)));
-  const deepWorkTarget = findLever('work')?.max ?? 35.0;
-  const deepWorkProgress = computeProgress(log.deepWorkHoursPerWeek, deepWorkBaseline, deepWorkTarget);
-  const deepWorkDriftPct = Math.round(deepWorkProgress * 1000) / 10;
+  const deepWorkTarget = resolveLeverTarget(findLever('work'), 'max', 35.0, (v) => v >= 10 && v <= 60);
+  const deepWorkDriftPct =
+    Math.round(computeProgress(log.deepWorkHoursPerWeek, deepWorkBaseline, deepWorkTarget) * 1000) / 10;
 
-  // 5. Savings Rate Percentage (Higher is better)
+  // 5. Savings Rate Percentage (Higher is better, ignore 100% slider ceiling)
   const savingsBaseline = baselineInputs?.money?.savingsRate ?? 10;
-  const savingsTarget = findLever('savings')?.max ?? 30.0;
-  const savingsProgress = computeProgress(log.savingsRatePercentage, savingsBaseline, savingsTarget);
-  const savingsDriftPct = Math.round(savingsProgress * 1000) / 10;
+  const savingsTarget = resolveLeverTarget(findLever('savings'), 'max', 30.0, (v) => v >= 10 && v <= 70);
+  const savingsDriftPct =
+    Math.round(computeProgress(log.savingsRatePercentage, savingsBaseline, savingsTarget) * 1000) / 10;
 
   return [
     {
@@ -188,16 +195,13 @@ export function calculateHabitDriftVectors(
 
 /**
  * Calculates a composite 0-100% alignment score across evaluated drift vectors.
- * Clamps individual habit contributions to [0, 100] to prevent single outliers from skewing the composite.
- *
- * @param vectors - Array of habit drift vectors
- * @returns Integer alignment percentage between 0 and 100
  */
 export function calculateOverallAlignmentScore(vectors: HabitDriftVector[]): number {
   if (vectors.length === 0) return 0;
 
   const totalClamped = vectors.reduce((acc, v) => {
-    const clamped = Math.max(0, Math.min(100, v.driftPercentage));
+    const raw = Number.isFinite(v.driftPercentage) ? v.driftPercentage : 0;
+    const clamped = Math.max(0, Math.min(100, raw));
     return acc + clamped;
   }, 0);
 

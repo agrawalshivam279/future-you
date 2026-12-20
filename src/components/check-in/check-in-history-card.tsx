@@ -61,11 +61,14 @@ export function CheckInHistoryCard({
             const isActive = log.id === activeLogId;
             const score = evaluation?.overallAlignmentScore;
 
-            const dateStr = new Date(log.loggedAt).toLocaleDateString(undefined, {
-              month: 'short',
-              day: 'numeric',
-              year: 'numeric',
-            });
+            const parsedDate = new Date(log.loggedAt);
+            const dateStr = Number.isNaN(parsedDate.getTime())
+              ? 'Unknown date'
+              : parsedDate.toLocaleDateString(undefined, {
+                  month: 'short',
+                  day: 'numeric',
+                  year: 'numeric',
+                });
 
             const scoreBadgeVariant =
               score !== undefined && score >= 80

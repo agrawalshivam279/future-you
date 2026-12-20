@@ -34,6 +34,7 @@ export function ReflectiveQuoteTicker({
   const [index, setIndex] = useState(0);
 
   useEffect(() => {
+    if (!Number.isFinite(intervalMs) || intervalMs <= 0) return;
     const timer = setInterval(() => {
       setIndex((prev) => (prev + 1) % REFLECTIVE_QUOTES.length);
     }, intervalMs);
