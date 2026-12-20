@@ -5,16 +5,11 @@ import { STORAGE_PREFIX } from '@/lib/constants';
 import { createIndexedDBStorage } from '@/lib/storage/indexed-db';
 
 export interface ChatState {
-  /** Map of conversation logs indexed by persona trajectory */
   conversations: Record<PersonaId, ChatMessage[]>;
-  /** Transient flag indicating AI response token streaming is in progress */
   isStreaming: boolean;
-  /** Currently focused persona for the chat view */
   activePersona: PersonaId;
-  /** Error message from streaming or storage failures */
   error: string | null;
 
-  /** Append a message to the specified persona's transcript */
   addMessage: (
     personaId: PersonaId,
     message: Omit<ChatMessage, 'id' | 'timestamp' | 'personaId'> & {
@@ -23,32 +18,18 @@ export interface ChatState {
     }
   ) => ChatMessage;
 
-  /** Accumulate an incoming token onto an active streaming assistant message */
   appendStreamingToken: (
     personaId: PersonaId,
     messageId: string,
     token: string
   ) => void;
 
-  /** Mark streaming as complete for a message */
-  finishStreaming: (personaId: PersonaId, messageId: string) => void;
-
-  /** Clear conversation history for a specific persona */
+  finishStreaming: (personaId: PersonaId, messageId: string, clearGlobalStreaming?: boolean) => void;
   clearChat: (personaId: PersonaId) => void;
-
-  /** Wipe conversation histories across all personas */
   clearAllChats: () => void;
-
-  /** Retrieve messages for a persona */
   getMessages: (personaId: PersonaId) => ChatMessage[];
-
-  /** Change active persona focus */
   setActivePersona: (personaId: PersonaId) => void;
-
-  /** Set or clear error state */
   setError: (error: string | null) => void;
-
-  /** Reset all store state */
   resetChat: () => void;
 }
 
@@ -71,9 +52,6 @@ function generateId(): string {
   return `msg-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`;
 }
 
-/**
- * Strips transient streaming flags from persisted chat messages.
- */
 function sanitizeConversations(
   conversations: Record<PersonaId, ChatMessage[]>
 ): Record<PersonaId, ChatMessage[]> {
@@ -86,7 +64,6 @@ function sanitizeConversations(
 /**
  * Zustand store managing multi-persona chat exchanges.
  * Persists messages asynchronously to IndexedDB under future-you:chat.
- * Filters out transient streaming flags during persistence.
  */
 export const useChatStore = create<ChatState>()(
   persist(
@@ -135,7 +112,7 @@ export const useChatStore = create<ChatState>()(
         });
       },
 
-      finishStreaming: (personaId, messageId) => {
+      finishStreaming: (personaId, messageId, clearGlobalStreaming = true) => {
         set((state) => {
           const list = state.conversations[personaId] || [];
           const updated = list.map((msg) =>
@@ -143,7 +120,7 @@ export const useChatStore = create<ChatState>()(
           );
 
           return {
-            isStreaming: false,
+            isStreaming: clearGlobalStreaming ? false : state.isStreaming,
             conversations: {
               ...state.conversations,
               [personaId]: updated,
@@ -154,6 +131,8 @@ export const useChatStore = create<ChatState>()(
 
       clearChat: (personaId) => {
         set((state) => ({
+          isStreaming: state.activePersona === personaId ? false : state.isStreaming,
+          error: state.activePersona === personaId ? null : state.error,
           conversations: {
             ...state.conversations,
             [personaId]: [],
@@ -163,6 +142,8 @@ export const useChatStore = create<ChatState>()(
 
       clearAllChats: () => {
         set({
+          isStreaming: false,
+          error: null,
           conversations: {
             current: [],
             improved: [],

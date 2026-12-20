@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { AlertTriangle, Heart, RotateCcw, Compass, ShieldAlert } from 'lucide-react';
+import { RotateCcw, Compass, ShieldAlert } from 'lucide-react';
 import { useOnboardingStore } from '@/stores';
 import { GoalListBuilder } from './goal-list-builder';
 import { Textarea } from '@/components/ui/textarea';

@@ -1,5 +1,5 @@
 import React, { useRef, useEffect } from 'react';
-import { Bot, Sparkles, Loader2 } from 'lucide-react';
+import { Bot, Loader2 } from 'lucide-react';
 import { ChatMessage } from '@/types/chat.types';
 import { PersonaId } from '@/types/persona.types';
 import { ChatMessageBubble } from './chat-message-bubble';
@@ -42,12 +42,27 @@ export function ChatMessageList({
   speakingMessageId,
   className,
 }: ChatMessageListProps): React.JSX.Element {
+  const containerRef = useRef<HTMLDivElement>(null);
   const bottomAnchorRef = useRef<HTMLDivElement>(null);
   const isCurrent = personaId === 'current';
 
-  // Smooth scroll to bottom on message list updates or generation state changes
+  // Auto-scroll to bottom only if user is already near the bottom
   useEffect(() => {
-    bottomAnchorRef.current?.scrollIntoView?.({ behavior: 'smooth' });
+    const container = containerRef.current;
+    if (container && container.scrollHeight > container.clientHeight) {
+      const distanceFromBottom =
+        container.scrollHeight - container.scrollTop - container.clientHeight;
+      if (distanceFromBottom > 120) {
+        return;
+      }
+    }
+    const prefersReducedMotion =
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    bottomAnchorRef.current?.scrollIntoView?.({
+      behavior: prefersReducedMotion ? 'auto' : 'smooth',
+    });
   }, [messages, isLoading]);
 
   // Determine if the latest message is an assistant message currently streaming text
@@ -58,7 +73,6 @@ export function ChatMessageList({
 
   const showLoadingIndicator = isLoading && !isLastMessageStreaming;
 
-  const accentColorClass = isCurrent ? 'text-accent-current' : 'text-accent-improved';
   const accentDotClass = isCurrent ? 'bg-accent-current' : 'bg-accent-improved';
   const defaultDisplayName = isCurrent
     ? 'Future Self (Current Path)'
@@ -67,6 +81,7 @@ export function ChatMessageList({
 
   return (
     <div
+      ref={containerRef}
       role="log"
       aria-live="polite"
       aria-label="Conversation with future self"

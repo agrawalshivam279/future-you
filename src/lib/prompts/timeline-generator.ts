@@ -7,18 +7,15 @@ import { TimelineMilestone, MilestoneYear, MilestoneMood } from '../../types/tim
 import { OnboardingData } from '../../types/onboarding.types';
 import { PersonaId } from '../../types/persona.types';
 
-/**
- * Result structure when generating both timelines concurrently.
- */
 export interface TimelineGenerationResult {
   currentTimeline: TimelineMilestone[];
   improvedTimeline: TimelineMilestone[];
 }
 
-/**
- * Generates the system prompt for the Timeline AI milestone generation.
- * Enforces strict JSON formatting, chronological consistency, and reflection disclaimer.
- */
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
 export function buildTimelineSystemPrompt(): string {
   return `You are an introspective narrative architect for "Future You", an application that simulates two 5-year future trajectories.
 
@@ -40,16 +37,13 @@ Tone Guidance:
 Output MUST be strictly valid JSON conforming to the requested schema without markdown commentary or preamble.`;
 }
 
-/**
- * Generates the user prompt requesting dual timeline milestones for both paths.
- */
 export function buildTimelineUserPrompt(
   inputs?: Partial<OnboardingData>,
   currentSummary?: string,
   improvedSummary?: string
 ): string {
   const name = inputs?.name?.trim() || 'User';
-  const age = inputs?.age || 28;
+  const age = inputs?.age ?? 28;
   const career = inputs?.skills?.careerField || 'General Career';
   const goals =
     inputs?.goals?.longTerm?.join(', ') ||
@@ -80,16 +74,13 @@ Respond with a single JSON object matching this schema:
 }`;
 }
 
-/**
- * Generates a prompt for a single timeline path (useful for habit lever updates).
- */
 export function buildSinglePathTimelineUserPrompt(
   path: PersonaId,
   inputs?: Partial<OnboardingData>,
   personaSummary?: string
 ): string {
   const name = inputs?.name?.trim() || 'User';
-  const age = inputs?.age || 28;
+  const age = inputs?.age ?? 28;
   const isCurrent = path === 'current';
 
   return `Generate 3 timeline milestones (Year 1, Year 3, and Year 5) for ${name}'s ${isCurrent ? 'Current Path' : 'Improved Path'} (Age ${age} to ${age + 5}).
@@ -105,9 +96,6 @@ Respond with a JSON object containing a "timeline" array with 3 milestone object
 }`;
 }
 
-/**
- * Sanitizes and extracts JSON substring from text.
- */
 function extractJsonString(rawText: string): string {
   let cleaned = rawText.trim();
   const jsonBlockRegex = /```(?:json)?\s*([\s\S]*?)\s*```/i;
@@ -116,25 +104,20 @@ function extractJsonString(rawText: string): string {
     cleaned = match[1].trim();
   }
 
+  // Prefer outermost object braces unless text strictly starts with a JSON array
   const firstBrace = cleaned.indexOf('{');
   const firstBracket = cleaned.indexOf('[');
-
-  if (firstBracket !== -1 && (firstBrace === -1 || firstBracket < firstBrace)) {
+  if (firstBracket !== -1 && (firstBrace === -1 || cleaned.startsWith('['))) {
     const lastBracket = cleaned.lastIndexOf(']');
     if (lastBracket > firstBracket) return cleaned.slice(firstBracket, lastBracket + 1);
   }
-
   if (firstBrace !== -1) {
     const lastBrace = cleaned.lastIndexOf('}');
     if (lastBrace > firstBrace) return cleaned.slice(firstBrace, lastBrace + 1);
   }
-
   return cleaned;
 }
 
-/**
- * Normalizes mood string to valid MilestoneMood.
- */
 function normalizeMood(val: unknown, fallback: MilestoneMood): MilestoneMood {
   if (typeof val !== 'string') return fallback;
   const lower = val.toLowerCase().trim();
@@ -143,17 +126,11 @@ function normalizeMood(val: unknown, fallback: MilestoneMood): MilestoneMood {
   return 'neutral';
 }
 
-/**
- * Normalizes year value to valid MilestoneYear.
- */
-function normalizeYear(val: unknown, fallback: MilestoneYear): MilestoneYear {
+function parseExplicitYear(val: unknown): MilestoneYear | null {
   const num = typeof val === 'number' ? val : parseInt(String(val), 10);
-  return num === 1 || num === 3 || num === 5 ? num : fallback;
+  return num === 1 || num === 3 || num === 5 ? num : null;
 }
 
-/**
- * Creates default fallback milestones for a persona path.
- */
 function createDefaultMilestones(path: PersonaId, inputs?: Partial<OnboardingData>): TimelineMilestone[] {
   const isCurrent = path === 'current';
   const field = inputs?.skills?.careerField || 'your chosen field';
@@ -189,9 +166,6 @@ function createDefaultMilestones(path: PersonaId, inputs?: Partial<OnboardingDat
   ];
 }
 
-/**
- * Normalizes a list of milestones ensuring years 1, 3, and 5 exist.
- */
 function normalizeMilestoneList(
   rawList: unknown,
   path: PersonaId,
@@ -203,13 +177,24 @@ function normalizeMilestoneList(
 
   const expectedYears: MilestoneYear[] = [1, 3, 5];
   const defaults = createDefaultMilestones(path, inputs);
+  const usedIndices = new Set<number>();
 
   return expectedYears.map((targetYear, idx) => {
-    const found = rawList.find(
-      (item) => typeof item === 'object' && item !== null && normalizeYear(item.year, targetYear) === targetYear
+    let foundIdx = rawList.findIndex(
+      (item, i) => !usedIndices.has(i) && isPlainObject(item) && parseExplicitYear(item.year) === targetYear
     );
+    if (
+      foundIdx === -1 &&
+      isPlainObject(rawList[idx]) &&
+      !usedIndices.has(idx) &&
+      parseExplicitYear((rawList[idx] as Record<string, unknown>).year) === null
+    ) {
+      foundIdx = idx;
+    }
 
-    if (found && typeof found === 'object') {
+    if (foundIdx !== -1) {
+      usedIndices.add(foundIdx);
+      const found = rawList[foundIdx] as Record<string, unknown>;
       return {
         year: targetYear,
         title: typeof found.title === 'string' && found.title.trim() ? found.title.trim() : defaults[idx].title,
@@ -218,7 +203,9 @@ function normalizeMilestoneList(
             ? found.description.trim()
             : defaults[idx].description,
         mood: normalizeMood(found.mood, defaults[idx].mood),
-        metrics: typeof found.metrics === 'object' && found.metrics !== null ? found.metrics : defaults[idx].metrics,
+        metrics: isPlainObject(found.metrics)
+          ? (found.metrics as Record<string, string | number>)
+          : defaults[idx].metrics,
       };
     }
 
@@ -226,9 +213,6 @@ function normalizeMilestoneList(
   });
 }
 
-/**
- * Robustly parses and validates raw completion text into dual timeline milestone lists.
- */
 export function parseTimelineResponse(
   rawText: string,
   inputs?: Partial<OnboardingData>,
@@ -237,6 +221,9 @@ export function parseTimelineResponse(
   try {
     const jsonStr = extractJsonString(rawText);
     const parsed = JSON.parse(jsonStr);
+    if (!isPlainObject(parsed)) {
+      throw new Error('Expected JSON object.');
+    }
 
     return {
       currentTimeline: normalizeMilestoneList(parsed.currentTimeline || parsed.current, 'current', inputs),
@@ -257,9 +244,6 @@ export function parseTimelineResponse(
   }
 }
 
-/**
- * Parses a single path timeline response.
- */
 export function parseSinglePathTimelineResponse(
   rawText: string,
   path: PersonaId,
@@ -269,7 +253,7 @@ export function parseSinglePathTimelineResponse(
   try {
     const jsonStr = extractJsonString(rawText);
     const parsed = JSON.parse(jsonStr);
-    const list = parsed.timeline || parsed.milestones || parsed;
+    const list = isPlainObject(parsed) ? parsed.timeline || parsed.milestones : parsed;
     return normalizeMilestoneList(list, path, inputs);
   } catch (err) {
     if (throwOnError) {

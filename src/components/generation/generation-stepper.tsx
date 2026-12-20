@@ -102,7 +102,7 @@ export function GenerationStepper({
           className="h-full bg-gradient-to-r from-neutral-200 via-white to-neutral-300 rounded-full"
           initial={{ width: 0 }}
           animate={{ width: `${progressPercent}%` }}
-          transition={{ duration: 0.5, ease: 'easeInOut' }}
+          transition={{ duration: 0.3, ease: 'easeInOut' }}
         />
       </div>
 
@@ -111,8 +111,7 @@ export function GenerationStepper({
         {STAGES.map((item, index) => {
           const stepNumber = index + 1;
           const isFinished = isComplete || currentStageIndex > stepNumber;
-          const isCurrent = !isComplete && currentStageIndex === stepNumber;
-          const isPending = !isComplete && currentStageIndex < stepNumber;
+          const isCurrent = progress !== null && !isComplete && currentStageIndex === stepNumber;
 
           return (
             <div
@@ -128,6 +127,7 @@ export function GenerationStepper({
               <div className="mt-0.5 flex-shrink-0">
                 {isFinished ? (
                   <div
+                    role="img"
                     aria-label={`${item.title} completed`}
                     className="w-6 h-6 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center border border-emerald-500/30"
                   >
@@ -137,12 +137,14 @@ export function GenerationStepper({
                       viewBox="0 0 24 24"
                       stroke="currentColor"
                       strokeWidth={2.5}
+                      aria-hidden="true"
                     >
                       <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
                     </svg>
                   </div>
                 ) : isCurrent ? (
                   <div
+                    role="status"
                     aria-label={`${item.title} in progress`}
                     className="w-6 h-6 rounded-full bg-white/10 text-white flex items-center justify-center border border-white/30"
                   >
@@ -150,6 +152,7 @@ export function GenerationStepper({
                   </div>
                 ) : (
                   <div
+                    role="img"
                     aria-label={`${item.title} pending`}
                     className="w-6 h-6 rounded-full bg-neutral-800/60 text-neutral-500 flex items-center justify-center border border-neutral-700/50 text-xs font-mono font-medium"
                   >

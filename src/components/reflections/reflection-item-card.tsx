@@ -26,6 +26,7 @@ export function ReflectionItemCard({
   className = '',
 }: ReflectionItemCardProps): React.JSX.Element {
   const [isExpanded, setIsExpanded] = useState(false);
+  const panelId = React.useId();
 
   const isRegret = type === 'regret';
 
@@ -51,26 +52,18 @@ export function ReflectionItemCard({
     setIsExpanded((prev) => !prev);
   };
 
-  const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
-    if (e.key === 'Enter' || e.key === ' ') {
-      e.preventDefault();
-      handleToggle();
-    }
-  };
-
   return (
     <motion.div
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.25, delay: Math.min(index * 0.05, 0.4) }}
+      transition={{ duration: 0.2, delay: Math.min(index * 0.025, 0.1) }}
       className={`rounded-xl border transition-all duration-200 ${typeConfig.accentBorder} ${typeConfig.accentBg} ${className}`}
     >
-      <div
-        role="button"
-        tabIndex={0}
+      <button
+        type="button"
         onClick={handleToggle}
-        onKeyDown={handleKeyDown}
         aria-expanded={isExpanded}
+        aria-controls={panelId}
         aria-label={`${typeConfig.label}: ${text}`}
         className="w-full text-left p-4 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-border-focus rounded-xl select-none"
       >
@@ -98,17 +91,20 @@ export function ReflectionItemCard({
             <ChevronDown className="w-4 h-4" />
           </div>
         </div>
+      </button>
 
-        {/* Expandable Context & Reflection Detail */}
-        <AnimatePresence>
-          {isExpanded && (
-            <motion.div
-              initial={{ opacity: 0, height: 0 }}
-              animate={{ opacity: 1, height: 'auto' }}
-              exit={{ opacity: 0, height: 0 }}
-              transition={{ duration: 0.2 }}
-              className="overflow-hidden pt-3 mt-3 border-t border-border-primary/40 text-xs text-text-secondary space-y-1.5"
-            >
+      {/* Expandable Context & Reflection Detail */}
+      <AnimatePresence>
+        {isExpanded && (
+          <motion.div
+            id={panelId}
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: 'auto' }}
+            exit={{ opacity: 0, height: 0 }}
+            transition={{ duration: 0.2 }}
+            className="overflow-hidden px-4 pb-4"
+          >
+            <div className="pt-3 border-t border-border-primary/40 text-xs text-text-secondary space-y-1.5">
               <div className="flex items-center gap-1.5 font-medium text-text-primary">
                 <Sparkles className="w-3.5 h-3.5 text-accent-info" aria-hidden="true" />
                 <span>Psychological Insight</span>
@@ -116,10 +112,10 @@ export function ReflectionItemCard({
               <p className="leading-relaxed">
                 {typeConfig.hint}. Small pivots made today reshape whether this reflection manifests in 5 years.
               </p>
-            </motion.div>
-          )}
-        </AnimatePresence>
-      </div>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </motion.div>
   );
 }

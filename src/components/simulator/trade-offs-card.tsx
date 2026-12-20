@@ -24,8 +24,12 @@ export function TradeOffsCard({
   unforeseenRisks,
   className,
 }: TradeOffsCardProps): React.JSX.Element {
-  const safeTradeOffs = Array.isArray(tradeOffs) ? tradeOffs.filter((item) => item.trim().length > 0) : [];
-  const safeRisks = Array.isArray(unforeseenRisks) ? unforeseenRisks.filter((item) => item.trim().length > 0) : [];
+  const safeTradeOffs = Array.isArray(tradeOffs)
+    ? tradeOffs.filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
+    : [];
+  const safeRisks = Array.isArray(unforeseenRisks)
+    ? unforeseenRisks.filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
+    : [];
 
   return (
     <section className={cn('space-y-4', className)} aria-labelledby="trade-offs-section-title">

@@ -53,7 +53,8 @@ export function HabitLeversPanel({
     return map;
   });
 
-  // Keep state in sync if parent passes fresh levers (e.g. after regeneration)
+  // Sync state only when lever IDs or baseline values actually change
+  const leversSignature = levers.map((l) => `${l.id}:${l.currentValue}`).join('|');
   useEffect(() => {
     const freshMap: Record<string, number> = {};
     levers.forEach((l) => {
@@ -61,7 +62,8 @@ export function HabitLeversPanel({
     });
     setBaselineValues(freshMap);
     setStagedValues(freshMap);
-  }, [levers]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [leversSignature]);
 
   const handleSliderChange = (leverId: string, newValue: number) => {
     setStagedValues((prev) => ({

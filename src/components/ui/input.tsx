@@ -1,3 +1,5 @@
+'use client';
+
 import React from 'react';
 import { cn } from '@/lib/utils';
 
@@ -36,12 +38,7 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(function Inp
   const errorId = `${inputId}-error`;
   const helperId = `${inputId}-helper`;
 
-  const ariaDescribedBy = [
-    error ? errorId : null,
-    helperText ? helperId : null,
-  ]
-    .filter(Boolean)
-    .join(' ') || undefined;
+  const ariaDescribedBy = error ? errorId : helperText ? helperId : undefined;
 
   return (
     <div className="w-full space-y-1.5 text-left">

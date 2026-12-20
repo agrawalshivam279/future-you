@@ -42,6 +42,17 @@ export interface ComparisonStatsGridProps {
   className?: string;
 }
 
+function parseStrictNumber(value: string | number): number {
+  if (typeof value === 'number') {
+    return Number.isFinite(value) ? value : Number.NaN;
+  }
+  const trimmed = value.trim();
+  if (!/^-?\d+(\.\d+)?$/.test(trimmed)) {
+    return Number.NaN;
+  }
+  return Number(trimmed);
+}
+
 /**
  * Computes a human-readable delta string between current and improved numerical metrics.
  */
@@ -51,8 +62,8 @@ function computeDelta(
   unit: string = '',
   higherIsBetter: boolean = true
 ): { text: string; isPositive: boolean } | null {
-  const numCurrent = typeof current === 'number' ? current : parseFloat(current);
-  const numImproved = typeof improved === 'number' ? improved : parseFloat(improved);
+  const numCurrent = parseStrictNumber(current);
+  const numImproved = parseStrictNumber(improved);
 
   if (Number.isNaN(numCurrent) || Number.isNaN(numImproved)) {
     return null;
@@ -90,7 +101,12 @@ export function ComparisonStatRow({
   className,
 }: ComparisonStatRowProps): React.JSX.Element {
   const computed = delta
-    ? { text: delta, isPositive: true }
+    ? {
+        text: delta,
+        isPositive: higherIsBetter
+          ? !delta.trim().startsWith('-')
+          : !delta.trim().startsWith('+'),
+      }
     : computeDelta(currentValue, improvedValue, unit, higherIsBetter);
 
   return (

@@ -65,9 +65,9 @@ export function PersonaVerdicts({
               </Badge>
             </div>
 
-            <blockquote className="relative pl-6 mt-4 text-xs md:text-sm italic text-text-primary/90 leading-relaxed border-l-2 border-accent-current/40">
+            <blockquote className="relative pl-8 mt-4 text-xs md:text-sm italic text-text-primary/90 leading-relaxed border-l-2 border-accent-current/40">
               <Quote
-                className="w-4 h-4 text-accent-current/60 absolute -top-1 left-0 -translate-x-1/2 bg-transparent"
+                className="w-4 h-4 text-accent-current/60 absolute top-0.5 left-2.5"
                 aria-hidden="true"
               />
               &ldquo;{currentVerdict}&rdquo;
@@ -104,9 +104,9 @@ export function PersonaVerdicts({
               </Badge>
             </div>
 
-            <blockquote className="relative pl-6 mt-4 text-xs md:text-sm italic text-text-primary/90 leading-relaxed border-l-2 border-accent-improved/40">
+            <blockquote className="relative pl-8 mt-4 text-xs md:text-sm italic text-text-primary/90 leading-relaxed border-l-2 border-accent-improved/40">
               <Quote
-                className="w-4 h-4 text-accent-improved/60 absolute -top-1 left-0 -translate-x-1/2 bg-transparent"
+                className="w-4 h-4 text-accent-improved/60 absolute top-0.5 left-2.5"
                 aria-hidden="true"
               />
               &ldquo;{improvedVerdict}&rdquo;

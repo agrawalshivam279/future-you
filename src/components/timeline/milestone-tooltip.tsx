@@ -13,6 +13,10 @@ export interface MilestoneTooltipProps {
   isVisible?: boolean;
   /** Placement relative to the anchor node */
   position?: 'top' | 'bottom';
+  /** Optional prefix to guarantee unique DOM IDs when rendered in multiple layouts */
+  idPrefix?: string;
+  /** Optional horizontal alignment to prevent clipping at timeline edges */
+  align?: 'start' | 'center' | 'end';
   /** Optional custom CSS classes */
   className?: string;
 }
@@ -29,6 +33,8 @@ export function MilestoneTooltip({
   personaId,
   isVisible = true,
   position = 'top',
+  idPrefix,
+  align = 'center',
   className,
 }: MilestoneTooltipProps): React.JSX.Element | null {
   const isCurrent = personaId === 'current';
@@ -43,6 +49,13 @@ export function MilestoneTooltip({
     position === 'bottom'
       ? 'top-full mt-3'
       : 'bottom-full mb-3';
+  const alignClasses =
+    align === 'start'
+      ? 'left-0'
+      : align === 'end'
+      ? 'right-0'
+      : 'left-1/2 -translate-x-1/2';
+  const tooltipId = `${idPrefix ? `${idPrefix}-` : ''}milestone-tooltip-${personaId}-${milestone.year}`;
 
   if (!isVisible) {
     return null;
@@ -51,15 +64,16 @@ export function MilestoneTooltip({
   return (
     <div
       role="tooltip"
-      id={`milestone-tooltip-${personaId}-${milestone.year}`}
-      data-testid={`milestone-tooltip-${personaId}-${milestone.year}`}
+      id={tooltipId}
+      data-testid={tooltipId}
       className={cn(
         'absolute z-30 w-72 sm:w-80 p-3.5 rounded-xl bg-bg-secondary/95 backdrop-blur-md border shadow-2xl text-left pointer-events-auto',
-        'animate-in fade-in duration-150',
+        'transition-opacity duration-150',
         isCurrent
           ? 'border-accent-current/30 shadow-accent-current/5'
           : 'border-accent-improved/30 shadow-accent-improved/5',
         positionClasses,
+        alignClasses,
         className
       )}
     >

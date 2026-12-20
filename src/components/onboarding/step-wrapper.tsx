@@ -4,6 +4,7 @@ import React from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
+import { TOTAL_STEPS } from './constants';
 import { cn } from '@/lib/utils';
 
 export interface StepWrapperProps {
@@ -71,7 +72,7 @@ export function StepWrapper({
             <CardHeader className="space-y-3 pb-4">
               <div className="flex items-center justify-between">
                 <Badge variant="improved" size="sm">
-                  Step {stepNumber} of 6
+                  Step {stepNumber} of {TOTAL_STEPS}
                 </Badge>
                 {subtitle && (
                   <span className="text-xs text-text-muted font-mono tracking-wide uppercase">

@@ -1,14 +1,9 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Sparkles, RotateCcw, Compass, ArrowRight } from 'lucide-react';
+import { RotateCcw, Compass, ArrowRight } from 'lucide-react';
 import { Button, Input, Textarea, Card, Badge } from '@/components/ui';
-import {
-  DecisionScenario,
-  DecisionDomain,
-  TimeHorizon,
-  DecisionPreset,
-} from '@/types';
+import { DecisionScenario, DecisionDomain, TimeHorizon, DecisionPreset } from '@/types';
 import { DECISION_PRESETS } from '@/stores/decision-store';
 import { cn } from '@/lib/utils';
 
@@ -21,12 +16,7 @@ export interface DecisionFormProps {
   className?: string;
 }
 
-interface DomainOption {
-  value: DecisionDomain;
-  label: string;
-}
-
-const DOMAIN_OPTIONS: DomainOption[] = [
+const DOMAIN_OPTIONS: { value: DecisionDomain; label: string }[] = [
   { value: 'career', label: 'Career' },
   { value: 'finances', label: 'Finances' },
   { value: 'health', label: 'Health' },
@@ -34,13 +24,7 @@ const DOMAIN_OPTIONS: DomainOption[] = [
   { value: 'lifestyle', label: 'Lifestyle' },
 ];
 
-interface HorizonOption {
-  value: TimeHorizon;
-  label: string;
-  hint: string;
-}
-
-const HORIZON_OPTIONS: HorizonOption[] = [
+const HORIZON_OPTIONS: { value: TimeHorizon; label: string; hint: string }[] = [
   { value: 'immediate', label: 'Immediate', hint: '< 1 month' },
   { value: '6months', label: 'Medium', hint: '3–6 months' },
   { value: '1year', label: 'Long-term', hint: '1 year+' },
@@ -60,7 +44,15 @@ export function DecisionForm({
   const [description, setDescription] = useState('');
   const [activePresetId, setActivePresetId] = useState<string | null>(null);
 
-  const isValid = title.trim().length >= 3 && description.trim().length >= 10;
+  const trimmedTitle = title.trim();
+  const trimmedDescription = description.trim();
+  const titleError =
+    title.length > 0 && trimmedTitle.length < 3 ? 'Title must be at least 3 characters.' : undefined;
+  const descriptionError =
+    description.length > 0 && trimmedDescription.length < 10
+      ? 'Please provide at least 10 characters of context.'
+      : undefined;
+  const isValid = trimmedTitle.length >= 3 && trimmedDescription.length >= 10;
 
   const handleApplyPreset = (preset: DecisionPreset) => {
     setTitle(preset.title);
@@ -81,22 +73,15 @@ export function DecisionForm({
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!isValid || isLoading) return;
-
-    onSubmit?.({
-      title: title.trim(),
-      primaryDomain,
-      timeHorizon,
-      description: description.trim(),
-    });
+    onSubmit?.({ title: trimmedTitle, primaryDomain, timeHorizon, description: trimmedDescription });
   };
 
   return (
     <Card className={cn('p-6 md:p-8 space-y-8 bg-bg-secondary border-border-primary', className)}>
-      {/* Header */}
       <div>
         <div className="flex items-center gap-2 mb-2">
           <Badge variant="neutral" className="gap-1.5 py-1 px-2.5">
-            <Compass className="w-3.5 h-3.5 text-accent-improved" />
+            <Compass className="w-3.5 h-3.5 text-accent-improved" aria-hidden="true" />
             Decision Simulator
           </Badge>
           <span className="text-xs text-text-tertiary">Version 3 Fork Engine</span>
@@ -111,10 +96,13 @@ export function DecisionForm({
 
       {/* Preset Templates */}
       <div className="space-y-3">
-        <label className="text-xs font-semibold uppercase tracking-wider text-text-tertiary">
+        <span
+          id="decision-presets-label"
+          className="block text-xs font-semibold uppercase tracking-wider text-text-tertiary"
+        >
           Quick Exploration Templates
-        </label>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+        </span>
+        <div role="group" aria-labelledby="decision-presets-label" className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
           {DECISION_PRESETS.map((preset) => {
             const isSelected = activePresetId === preset.id;
             return (
@@ -141,9 +129,7 @@ export function DecisionForm({
         </div>
       </div>
 
-      {/* Form Fields */}
       <form onSubmit={handleSubmit} className="space-y-6">
-        {/* Title */}
         <Input
           label="Decision Title"
           id="decision-title"
@@ -153,6 +139,8 @@ export function DecisionForm({
             setTitle(e.target.value);
             setActivePresetId(null);
           }}
+          maxLength={120}
+          error={titleError}
           disabled={isLoading}
           helperText="Give your fork a clear, concise name (min 3 characters)."
           required
@@ -160,14 +148,10 @@ export function DecisionForm({
 
         {/* Primary Domain Selector */}
         <div className="space-y-2">
-          <label className="text-sm font-medium text-text-primary">
+          <span id="decision-domain-label" className="block text-sm font-medium text-text-primary">
             Primary Impact Domain
-          </label>
-          <div
-            role="group"
-            aria-label="Primary Impact Domain"
-            className="flex flex-wrap gap-2"
-          >
+          </span>
+          <div role="group" aria-labelledby="decision-domain-label" className="flex flex-wrap gap-2">
             {DOMAIN_OPTIONS.map((domain) => {
               const isSelected = primaryDomain === domain.value;
               return (
@@ -197,14 +181,10 @@ export function DecisionForm({
 
         {/* Time Horizon Selector */}
         <div className="space-y-2">
-          <label className="text-sm font-medium text-text-primary">
+          <span id="decision-horizon-label" className="block text-sm font-medium text-text-primary">
             Implementation Horizon
-          </label>
-          <div
-            role="group"
-            aria-label="Implementation Horizon"
-            className="grid grid-cols-3 gap-2"
-          >
+          </span>
+          <div role="group" aria-labelledby="decision-horizon-label" className="grid grid-cols-3 gap-2">
             {HORIZON_OPTIONS.map((horizon) => {
               const isSelected = timeHorizon === horizon.value;
               return (
@@ -233,7 +213,6 @@ export function DecisionForm({
           </div>
         </div>
 
-        {/* Description Textarea */}
         <Textarea
           label="Context, Risks & Motivation"
           id="decision-description"
@@ -243,13 +222,14 @@ export function DecisionForm({
             setDescription(e.target.value);
             setActivePresetId(null);
           }}
+          maxLength={1000}
+          error={descriptionError}
           disabled={isLoading}
           rows={4}
           helperText="Explain the context so both future selves can evaluate the psychological and financial realities (min 10 characters)."
           required
         />
 
-        {/* Form Actions */}
         <div className="flex items-center justify-between pt-2">
           <Button
             type="button"
@@ -258,7 +238,7 @@ export function DecisionForm({
             onClick={handleClear}
             disabled={isLoading || (!title && !description)}
             aria-label="Clear decision form fields"
-            leftIcon={<RotateCcw className="w-3.5 h-3.5" />}
+            leftIcon={<RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />}
           >
             Clear
           </Button>
@@ -270,7 +250,7 @@ export function DecisionForm({
             disabled={!isValid || isLoading}
             isLoading={isLoading}
             aria-label="Simulate Decision"
-            rightIcon={<ArrowRight className="w-4 h-4" />}
+            rightIcon={<ArrowRight className="w-4 h-4" aria-hidden="true" />}
           >
             Simulate Decision
           </Button>

@@ -14,51 +14,31 @@ export interface TTSVoiceOption {
 }
 
 export interface TTSControllerOptions {
-  /** Preferred speech synthesis voice */
   voice?: SpeechSynthesisVoice | null;
-  /** Playback speed multiplier (0.5 to 2.0, default 1.0) */
   rate?: number;
-  /** Playback pitch (0.5 to 1.5, default 1.0) */
   pitch?: number;
-  /** Playback volume (0.0 to 1.0, default 1.0) */
   volume?: number;
-  /** Callback triggered when a new sentence begins playback */
   onSentenceChange?: (sentenceIndex: number, sentence: string) => void;
-  /** Callback triggered when playback state transitions */
   onStateChange?: (state: TTSPlaybackState) => void;
-  /** Callback triggered when the entire text completes playback */
   onEnd?: () => void;
-  /** Callback triggered on speech synthesis error */
   onError?: (error: Error) => void;
 }
 
 export interface TTSController {
-  /** Begin or restart playback from text or sentence array */
   play: (textOrSentences: string | string[], startIndex?: number) => void;
-  /** Pause current speech synthesis */
   pause: () => void;
-  /** Resume paused speech synthesis */
   resume: () => void;
-  /** Stop active playback and reset index */
   stop: () => void;
-  /** Dynamically adjust playback rate */
   setRate: (rate: number) => void;
-  /** Dynamically adjust voice */
   setVoice: (voice: SpeechSynthesisVoice | null) => void;
-  /** Query current playback lifecycle state */
   getState: () => TTSPlaybackState;
-  /** Query current sentence index */
   getCurrentSentenceIndex: () => number;
-  /** Total sentences in current playback buffer */
   getTotalSentences: () => number;
-  /** Teardown and cancel speech synthesis */
   destroy: () => void;
 }
 
 /**
  * Checks if the browser environment supports the native Web Speech API.
- *
- * @returns boolean indicating client support
  */
 export function isSpeechSynthesisSupported(): boolean {
   return (
@@ -70,16 +50,12 @@ export function isSpeechSynthesisSupported(): boolean {
 }
 
 /**
- * Splits raw letter markdown or plain text into clean, discrete sentences
- * while preserving sentence termination punctuation.
- *
- * @param text - Raw input text
- * @returns Array of trimmed sentences
+ * Splits raw letter markdown or plain text into discrete sentences while preserving
+ * decimal numbers (e.g., 3.5) and common abbreviations (e.g., Dr., i.e., e.g.).
  */
 export function splitIntoSentences(text: string): string[] {
   if (!text || typeof text !== 'string') return [];
 
-  // Remove markdown headings (# ...), horizontal rules, and blockquotes
   const cleaned = text
     .replace(/^#+\s+/gm, '')
     .replace(/^[-*_]{3,}\s*$/gm, '')
@@ -88,22 +64,23 @@ export function splitIntoSentences(text: string): string[] {
 
   if (!cleaned) return [];
 
-  // Match sentences ending with punctuation (. ! ?) followed by whitespace, quotes, or EOF
-  const matches = cleaned.match(/[^.!?\n]+(?:[.!?]+["']?|$)/g);
+  const DOT_TOKEN = '\u0000';
+  const protectedText = cleaned
+    .replace(/(\d)\.(\d)/g, `$1${DOT_TOKEN}$2`)
+    .replace(/\b(e\.g|i\.e|Dr|Mr|Mrs|Ms|Prof|vs|etc)\./gi, (m) => m.replace(/\./g, DOT_TOKEN));
 
+  const matches = protectedText.match(/[^.!?\n]+(?:[.!?]+["']?|$)/g);
   if (!matches) {
     return [cleaned];
   }
 
   return matches
-    .map((s) => s.trim())
+    .map((s) => s.replaceAll(DOT_TOKEN, '.').trim())
     .filter((s) => s.length > 0 && !/^[-*_]+$/.test(s));
 }
 
 /**
  * Retrieves available speech synthesis voices with fallback asynchronous loading.
- *
- * @returns Promise resolving to an array of SpeechSynthesisVoice
  */
 export function getAvailableVoices(): Promise<SpeechSynthesisVoice[]> {
   if (!isSpeechSynthesisSupported()) {
@@ -118,61 +95,53 @@ export function getAvailableVoices(): Promise<SpeechSynthesisVoice[]> {
   return new Promise((resolve) => {
     let resolved = false;
 
-    const onVoicesChanged = () => {
+    const finish = () => {
       if (!resolved) {
         resolved = true;
-        const voices = window.speechSynthesis.getVoices();
-        window.speechSynthesis.removeEventListener('voiceschanged', onVoicesChanged);
-        resolve(voices);
+        clearTimeout(timeoutId);
+        window.speechSynthesis.removeEventListener('voiceschanged', finish);
+        resolve(window.speechSynthesis.getVoices());
       }
     };
 
-    window.speechSynthesis.addEventListener('voiceschanged', onVoicesChanged);
-
-    // Timeout safety fallback
-    setTimeout(() => {
-      if (!resolved) {
-        resolved = true;
-        window.speechSynthesis.removeEventListener('voiceschanged', onVoicesChanged);
-        resolve(window.speechSynthesis.getVoices());
-      }
-    }, 800);
+    window.speechSynthesis.addEventListener('voiceschanged', finish);
+    const timeoutId = setTimeout(finish, 800);
   });
 }
 
 /**
- * Creates an instance of the TTSController to manage sequential sentence-by-sentence
- * speech synthesis with lifecycle events.
- *
- * @param options - Controller configuration options
- * @returns Initialized TTSController
+ * Creates an instance of TTSController with active-utterance identity guards
+ * so cancelled/stale utterances cannot corrupt state or skip sentences.
  */
 export function createTTSController(options: TTSControllerOptions = {}): TTSController {
   let state: TTSPlaybackState = 'idle';
   let sentences: string[] = [];
   let currentIndex = 0;
   let currentRate = options.rate ?? 1.0;
-  let currentPitch = options.pitch ?? 1.0;
-  let currentVolume = options.volume ?? 1.0;
+  const currentPitch = options.pitch ?? 1.0;
+  const currentVolume = options.volume ?? 1.0;
   let currentVoice = options.voice ?? null;
-  let isManualCancel = false;
+  let isDestroyed = false;
+  let activeUtterance: SpeechSynthesisUtterance | null = null;
 
   const setState = (newState: TTSPlaybackState) => {
     state = newState;
-    options.onStateChange?.(newState);
+    if (!isDestroyed) {
+      options.onStateChange?.(newState);
+    }
   };
 
   const cancelSpeech = () => {
+    activeUtterance = null;
     if (isSpeechSynthesisSupported()) {
-      isManualCancel = true;
       window.speechSynthesis.cancel();
-      isManualCancel = false;
     }
   };
 
   const speakSentence = (index: number) => {
-    if (!isSpeechSynthesisSupported()) return;
+    if (isDestroyed || !isSpeechSynthesisSupported()) return;
     if (index >= sentences.length) {
+      activeUtterance = null;
       setState('idle');
       options.onEnd?.();
       return;
@@ -181,6 +150,7 @@ export function createTTSController(options: TTSControllerOptions = {}): TTSCont
     currentIndex = index;
     const sentenceText = sentences[index];
     const utterance = new SpeechSynthesisUtterance(sentenceText);
+    activeUtterance = utterance;
 
     if (currentVoice) utterance.voice = currentVoice;
     utterance.rate = currentRate;
@@ -188,22 +158,21 @@ export function createTTSController(options: TTSControllerOptions = {}): TTSCont
     utterance.volume = currentVolume;
 
     utterance.onstart = () => {
-      if (state !== 'playing') {
-        setState('playing');
-      }
+      if (isDestroyed || activeUtterance !== utterance || state !== 'playing') return;
       options.onSentenceChange?.(currentIndex, sentenceText);
     };
 
     utterance.onend = () => {
+      if (isDestroyed || activeUtterance !== utterance) return;
       if (state === 'playing') {
         speakSentence(index + 1);
       }
     };
 
     utterance.onerror = (event) => {
-      if (isManualCancel || event.error === 'canceled' || event.error === 'interrupted') {
-        return;
-      }
+      if (isDestroyed || activeUtterance !== utterance) return;
+      if (event.error === 'canceled' || event.error === 'interrupted') return;
+      activeUtterance = null;
       setState('idle');
       options.onError?.(new Error(`Speech synthesis error: ${event.error}`));
     };
@@ -213,6 +182,7 @@ export function createTTSController(options: TTSControllerOptions = {}): TTSCont
 
   return {
     play: (textOrSentences, startIndex = 0) => {
+      if (isDestroyed) return;
       cancelSpeech();
       sentences = Array.isArray(textOrSentences)
         ? textOrSentences
@@ -229,13 +199,13 @@ export function createTTSController(options: TTSControllerOptions = {}): TTSCont
     },
 
     pause: () => {
-      if (state !== 'playing' || !isSpeechSynthesisSupported()) return;
+      if (isDestroyed || state !== 'playing' || !isSpeechSynthesisSupported()) return;
       setState('paused');
       cancelSpeech();
     },
 
     resume: () => {
-      if (state !== 'paused' || !isSpeechSynthesisSupported()) return;
+      if (isDestroyed || state !== 'paused' || !isSpeechSynthesisSupported()) return;
       setState('playing');
       speakSentence(currentIndex);
     },
@@ -248,7 +218,7 @@ export function createTTSController(options: TTSControllerOptions = {}): TTSCont
 
     setRate: (rate: number) => {
       currentRate = Math.max(0.5, Math.min(rate, 2.0));
-      if (state === 'playing') {
+      if (!isDestroyed && state === 'playing') {
         cancelSpeech();
         speakSentence(currentIndex);
       }
@@ -256,7 +226,7 @@ export function createTTSController(options: TTSControllerOptions = {}): TTSCont
 
     setVoice: (voice: SpeechSynthesisVoice | null) => {
       currentVoice = voice;
-      if (state === 'playing') {
+      if (!isDestroyed && state === 'playing') {
         cancelSpeech();
         speakSentence(currentIndex);
       }
@@ -267,6 +237,7 @@ export function createTTSController(options: TTSControllerOptions = {}): TTSCont
     getTotalSentences: () => sentences.length,
 
     destroy: () => {
+      isDestroyed = true;
       cancelSpeech();
       sentences = [];
       currentIndex = 0;

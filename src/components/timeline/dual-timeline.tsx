@@ -91,28 +91,39 @@ export function DualTimeline({
               </Badge>
             </div>
 
-            <div className="relative flex-1 flex items-center justify-between pr-8">
+            <div className="relative flex-1 grid grid-cols-3 pr-8">
               {/* Animated Connecting Line */}
               <motion.div
                 initial={{ scaleX: 0 }}
                 animate={{ scaleX: 1 }}
-                transition={{ duration: 0.7, ease: 'easeOut' }}
+                transition={{ duration: 0.3, ease: 'easeOut' }}
                 style={{ originX: 0 }}
-                className="absolute inset-x-4 top-1/2 -translate-y-1/2 h-0.5 bg-accent-current/30 z-0"
+                className="absolute inset-x-10 top-1/2 -translate-y-1/2 h-0.5 bg-accent-current/30 z-0"
               />
 
-              {sortedCurrent.map((m) => (
-                <div key={`current-${m.year}`} className="relative z-10 flex flex-col items-center">
-                  <TimelineNode
-                    milestone={m}
-                    personaId="current"
-                    position="bottom"
-                  />
-                  <span className="text-[11px] text-text-tertiary mt-2 max-w-[120px] text-center truncate">
-                    {m.title}
-                  </span>
-                </div>
-              ))}
+              {([1, 3, 5] as const).map((year, idx) => {
+                const m = sortedCurrent.find((item) => item.year === year);
+                const align = idx === 0 ? 'start' : idx === 2 ? 'end' : 'center';
+                return (
+                  <div key={`current-${year}`} className="relative z-10 flex flex-col items-center">
+                    {m ? (
+                      <>
+                        <TimelineNode
+                          milestone={m}
+                          personaId="current"
+                          position="bottom"
+                          tooltipAlign={align}
+                        />
+                        <span className="text-[11px] text-text-tertiary mt-2 max-w-[120px] text-center truncate">
+                          {m.title}
+                        </span>
+                      </>
+                    ) : (
+                      <span className="text-[11px] text-text-muted">—</span>
+                    )}
+                  </div>
+                );
+              })}
             </div>
           </div>
 
@@ -124,28 +135,39 @@ export function DualTimeline({
               </Badge>
             </div>
 
-            <div className="relative flex-1 flex items-center justify-between pr-8">
+            <div className="relative flex-1 grid grid-cols-3 pr-8">
               {/* Animated Connecting Line */}
               <motion.div
                 initial={{ scaleX: 0 }}
                 animate={{ scaleX: 1 }}
-                transition={{ duration: 0.7, ease: 'easeOut', delay: 0.1 }}
+                transition={{ duration: 0.3, ease: 'easeOut' }}
                 style={{ originX: 0 }}
-                className="absolute inset-x-4 top-1/2 -translate-y-1/2 h-0.5 bg-accent-improved/30 z-0"
+                className="absolute inset-x-10 top-1/2 -translate-y-1/2 h-0.5 bg-accent-improved/30 z-0"
               />
 
-              {sortedImproved.map((m) => (
-                <div key={`improved-${m.year}`} className="relative z-10 flex flex-col items-center">
-                  <TimelineNode
-                    milestone={m}
-                    personaId="improved"
-                    position="bottom"
-                  />
-                  <span className="text-[11px] text-text-tertiary mt-2 max-w-[120px] text-center truncate">
-                    {m.title}
-                  </span>
-                </div>
-              ))}
+              {([1, 3, 5] as const).map((year, idx) => {
+                const m = sortedImproved.find((item) => item.year === year);
+                const align = idx === 0 ? 'start' : idx === 2 ? 'end' : 'center';
+                return (
+                  <div key={`improved-${year}`} className="relative z-10 flex flex-col items-center">
+                    {m ? (
+                      <>
+                        <TimelineNode
+                          milestone={m}
+                          personaId="improved"
+                          position="bottom"
+                          tooltipAlign={align}
+                        />
+                        <span className="text-[11px] text-text-tertiary mt-2 max-w-[120px] text-center truncate">
+                          {m.title}
+                        </span>
+                      </>
+                    ) : (
+                      <span className="text-[11px] text-text-muted">—</span>
+                    )}
+                  </div>
+                );
+              })}
             </div>
           </div>
         </div>
@@ -166,6 +188,8 @@ export function DualTimeline({
                       milestone={m}
                       personaId="current"
                       position="bottom"
+                      idPrefix="mobile"
+                      tooltipAlign="start"
                     />
                   </div>
                   <div>
@@ -198,6 +222,8 @@ export function DualTimeline({
                       milestone={m}
                       personaId="improved"
                       position="bottom"
+                      idPrefix="mobile"
+                      tooltipAlign="start"
                     />
                   </div>
                   <div>

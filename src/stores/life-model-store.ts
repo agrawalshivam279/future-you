@@ -69,7 +69,9 @@ export const useLifeModelStore = create<LifeModelState>()(
         set((state) => {
           if (!state.model) return state;
           const updatedLevers = state.model.habitLevers.map((lever) =>
-            lever.id === leverId ? { ...lever, currentValue: value } : lever
+            lever.id === leverId && Number.isFinite(value)
+              ? { ...lever, currentValue: Math.max(lever.min, Math.min(lever.max, value)) }
+              : lever
           );
           return {
             model: {

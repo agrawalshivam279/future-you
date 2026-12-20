@@ -13,10 +13,14 @@ import {
   DecisionDomain,
 } from '@/types';
 
-/**
- * Builds the system prompt for the Decision Simulator.
- * Mandates the reflection disclaimer and strict structured JSON schema.
- */
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function asTrimmedString(value: unknown, fallback: string): string {
+  return typeof value === 'string' && value.trim() ? value.trim() : fallback;
+}
+
 export function buildDecisionSimulatorSystemPrompt(): string {
   return `You are the Decision Simulator intelligence for Future You.
 Your role is to simulate the projected compounding consequences of a major life decision against the user's personal baseline.
@@ -63,36 +67,11 @@ Output must be ONLY valid JSON matching this schema:
     }
   ],
   "domainDeltas": [
-    {
-      "domain": "career",
-      "label": "Career Growth",
-      "delta": 6,
-      "reasoning": "Brief rationale for score"
-    },
-    {
-      "domain": "finances",
-      "label": "Financial Resilience",
-      "delta": -3,
-      "reasoning": "Brief rationale for score"
-    },
-    {
-      "domain": "health",
-      "label": "Energy & Vitality",
-      "delta": 2,
-      "reasoning": "Brief rationale for score"
-    },
-    {
-      "domain": "relationships",
-      "label": "Relationships & Community",
-      "delta": -1,
-      "reasoning": "Brief rationale for score"
-    },
-    {
-      "domain": "lifestyle",
-      "label": "Autonomy & Lifestyle",
-      "delta": 5,
-      "reasoning": "Brief rationale for score"
-    }
+    { "domain": "career", "label": "Career Growth", "delta": 6, "reasoning": "Brief rationale for score" },
+    { "domain": "finances", "label": "Financial Resilience", "delta": -3, "reasoning": "Brief rationale for score" },
+    { "domain": "health", "label": "Energy & Vitality", "delta": 2, "reasoning": "Brief rationale for score" },
+    { "domain": "relationships", "label": "Relationships & Community", "delta": -1, "reasoning": "Brief rationale for score" },
+    { "domain": "lifestyle", "label": "Autonomy & Lifestyle", "delta": 5, "reasoning": "Brief rationale for score" }
   ],
   "personaReactions": {
     "currentPathVerdict": "1-2 sentences in first person from Current Path perspective",
@@ -103,9 +82,6 @@ Output must be ONLY valid JSON matching this schema:
 }`;
 }
 
-/**
- * Builds the contextual user prompt for evaluating a scenario against the user's life model.
- */
 export function buildDecisionSimulatorUserPrompt(
   scenario: DecisionScenario,
   inputs?: Partial<OnboardingData>,
@@ -113,7 +89,7 @@ export function buildDecisionSimulatorUserPrompt(
   improvedPersona?: Partial<Persona>
 ): string {
   const name = inputs?.name?.trim() || 'User';
-  const age = inputs?.age || 28;
+  const age = inputs?.age ?? 28;
   const career = inputs?.skills?.careerField || 'Current Profession';
   const incomeRange = inputs?.money?.incomeRange || 'Not specified';
   const savingsRate = inputs?.money?.savingsRate ?? 10;
@@ -161,12 +137,14 @@ export function parseDecisionSimulatorResponse(
 
   let parsed: Record<string, unknown> = {};
   try {
-    parsed = JSON.parse(cleaned);
+    const raw = JSON.parse(cleaned);
+    if (isPlainObject(raw)) parsed = raw;
   } catch {
     const jsonMatch = cleaned.match(/\{[\s\S]*\}/);
     if (jsonMatch) {
       try {
-        parsed = JSON.parse(jsonMatch[0]);
+        const raw = JSON.parse(jsonMatch[0]);
+        if (isPlainObject(raw)) parsed = raw;
       } catch {
         // Fall back to empty object
       }
@@ -176,28 +154,24 @@ export function parseDecisionSimulatorResponse(
   const rawProjections = Array.isArray(parsed.projections) ? parsed.projections : [];
   const years: (1 | 3 | 5)[] = [1, 3, 5];
   const projections: HorizonProjection[] = years.map((yr) => {
-    const found = rawProjections.find((p) => Number(p?.year) === yr);
+    const found = rawProjections.find((p) => isPlainObject(p) && Number(p.year) === yr);
+    const obj = isPlainObject(found) ? found : {};
     return {
       year: yr,
-      phaseTitle: found?.phaseTitle?.trim() || `Year ${yr} Horizon`,
-      summary: found?.summary?.trim() || `Projected compounding trajectory for year ${yr}.`,
-      keyChallenge: found?.keyChallenge?.trim() || 'Navigating trade-offs and transition friction.',
-      keyAdvantage: found?.keyAdvantage?.trim() || 'Gaining strategic agency and domain clarity.',
+      phaseTitle: asTrimmedString(obj.phaseTitle, `Year ${yr} Horizon`),
+      summary: asTrimmedString(obj.summary, `Projected compounding trajectory for year ${yr}.`),
+      keyChallenge: asTrimmedString(obj.keyChallenge, 'Navigating trade-offs and transition friction.'),
+      keyAdvantage: asTrimmedString(obj.keyAdvantage, 'Gaining strategic agency and domain clarity.'),
     };
   });
 
-  const validDomains: DecisionDomain[] = [
-    'career',
-    'finances',
-    'health',
-    'relationships',
-    'lifestyle',
-  ];
+  const validDomains: DecisionDomain[] = ['career', 'finances', 'health', 'relationships', 'lifestyle'];
   const rawDeltas = Array.isArray(parsed.domainDeltas) ? parsed.domainDeltas : [];
   const domainDeltas: DomainDelta[] = validDomains.map((domain) => {
-    const found = rawDeltas.find((d) => d?.domain === domain);
-    const rawScore = Number(found?.delta);
-    const delta = isNaN(rawScore) ? 0 : Math.max(-10, Math.min(10, Math.round(rawScore)));
+    const found = rawDeltas.find((d) => isPlainObject(d) && d.domain === domain);
+    const obj = isPlainObject(found) ? found : {};
+    const rawScore = Number(obj.delta);
+    const delta = !Number.isFinite(rawScore) ? 0 : Math.max(-10, Math.min(10, Math.round(rawScore)));
     const defaultLabel =
       domain === 'career'
         ? 'Career Growth'
@@ -211,41 +185,30 @@ export function parseDecisionSimulatorResponse(
 
     return {
       domain,
-      label: found?.label?.trim() || defaultLabel,
+      label: asTrimmedString(obj.label, defaultLabel),
       delta,
-      reasoning: found?.reasoning?.trim() || `Projected delta for ${domain}.`,
+      reasoning: asTrimmedString(obj.reasoning, `Projected delta for ${domain}.`),
     };
   });
 
+  const reactionsObj = isPlainObject(parsed.personaReactions) ? parsed.personaReactions : {};
   const personaReactions = {
-    currentPathVerdict:
-      typeof parsed.personaReactions === 'object' && parsed.personaReactions !== null
-        ? String(
-            (parsed.personaReactions as Record<string, unknown>).currentPathVerdict || ''
-          ).trim() || 'The familiar comfort of stability is lost, introducing avoidable volatility.'
-        : 'The familiar comfort of stability is lost, introducing avoidable volatility.',
-    improvedPathVerdict:
-      typeof parsed.personaReactions === 'object' && parsed.personaReactions !== null
-        ? String(
-            (parsed.personaReactions as Record<string, unknown>).improvedPathVerdict || ''
-          ).trim() ||
-          'Calculated agency creates high long-term leverage if daily discipline is maintained.'
-        : 'Calculated agency creates high long-term leverage if daily discipline is maintained.',
+    currentPathVerdict: asTrimmedString(
+      reactionsObj.currentPathVerdict,
+      'The familiar comfort of stability is lost, introducing avoidable volatility.'
+    ),
+    improvedPathVerdict: asTrimmedString(
+      reactionsObj.improvedPathVerdict,
+      'Calculated agency creates high long-term leverage if daily discipline is maintained.'
+    ),
   };
 
-  const tradeOffs = Array.isArray(parsed.tradeOffs) && parsed.tradeOffs.length > 0
-    ? parsed.tradeOffs.map(String).filter(Boolean)
-    : [
-        'Short-term financial or emotional runway buffer is consumed.',
-        'Existing comfortable habits and routines require intentional restructuring.',
-      ];
-
-  const unforeseenRisks = Array.isArray(parsed.unforeseenRisks) && parsed.unforeseenRisks.length > 0
-    ? parsed.unforeseenRisks.map(String).filter(Boolean)
-    : [
-        'Underestimating the emotional stamina required during the initial disruption phase.',
-        'Delayed payoff horizon may test patience before compounding kicks in.',
-      ];
+  const tradeOffs = Array.isArray(parsed.tradeOffs)
+    ? parsed.tradeOffs.filter((item): item is string => typeof item === 'string' && item.trim().length > 0).map((s) => s.trim())
+    : [];
+  const unforeseenRisks = Array.isArray(parsed.unforeseenRisks)
+    ? parsed.unforeseenRisks.filter((item): item is string => typeof item === 'string' && item.trim().length > 0).map((s) => s.trim())
+    : [];
 
   return {
     scenarioId,
@@ -253,7 +216,19 @@ export function parseDecisionSimulatorResponse(
     projections,
     domainDeltas,
     personaReactions,
-    tradeOffs,
-    unforeseenRisks,
+    tradeOffs:
+      tradeOffs.length > 0
+        ? tradeOffs
+        : [
+            'Short-term financial or emotional runway buffer is consumed.',
+            'Existing comfortable habits and routines require intentional restructuring.',
+          ],
+    unforeseenRisks:
+      unforeseenRisks.length > 0
+        ? unforeseenRisks
+        : [
+            'Underestimating the emotional stamina required during the initial disruption phase.',
+            'Delayed payoff horizon may test patience before compounding kicks in.',
+          ],
   };
 }

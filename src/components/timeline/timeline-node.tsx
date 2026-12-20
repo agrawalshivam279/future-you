@@ -15,6 +15,10 @@ export interface TimelineNodeProps {
   onSelect?: (milestone: TimelineMilestone) => void;
   /** Placement for the associated milestone tooltip */
   position?: 'top' | 'bottom';
+  /** Optional prefix to guarantee unique tooltip IDs across responsive layouts */
+  idPrefix?: string;
+  /** Optional horizontal tooltip alignment */
+  tooltipAlign?: 'start' | 'center' | 'end';
   /** Optional custom CSS classes */
   className?: string;
 }
@@ -50,15 +54,26 @@ export function TimelineNode({
   isSelected = false,
   onSelect,
   position = 'top',
+  idPrefix,
+  tooltipAlign = 'center',
   className,
 }: TimelineNodeProps): React.JSX.Element {
   const [isHovered, setIsHovered] = useState(false);
   const [isFocused, setIsFocused] = useState(false);
+  const [isDismissed, setIsDismissed] = useState(false);
   const isCurrent = personaId === 'current';
-  const isTooltipVisible = isHovered || isFocused || isSelected;
+  const isTooltipVisible = !isDismissed && (isHovered || isFocused || isSelected);
+  const tooltipId = `${idPrefix ? `${idPrefix}-` : ''}milestone-tooltip-${personaId}-${milestone.year}`;
 
   const handleClick = () => {
+    setIsDismissed(false);
     onSelect?.(milestone);
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>) => {
+    if (e.key === 'Escape') {
+      setIsDismissed(true);
+    }
   };
 
   const accentStyles = isCurrent
@@ -74,17 +89,29 @@ export function TimelineNode({
   return (
     <div
       className={cn('relative inline-flex items-center justify-center', className)}
-      onMouseEnter={() => setIsHovered(true)}
-      onMouseLeave={() => setIsHovered(false)}
+      onMouseEnter={() => {
+        setIsDismissed(false);
+        setIsHovered(true);
+      }}
+      onMouseLeave={() => {
+        setIsHovered(false);
+        setIsDismissed(false);
+      }}
     >
       <button
         type="button"
         onClick={handleClick}
-        onFocus={() => setIsFocused(true)}
-        onBlur={() => setIsFocused(false)}
+        onKeyDown={handleKeyDown}
+        onFocus={() => {
+          setIsDismissed(false);
+          setIsFocused(true);
+        }}
+        onBlur={() => {
+          setIsFocused(false);
+          setIsDismissed(false);
+        }}
         aria-label={`Year ${milestone.year} milestone: ${milestone.title}`}
-        aria-expanded={isTooltipVisible}
-        aria-haspopup="dialog"
+        aria-describedby={isTooltipVisible ? tooltipId : undefined}
         data-testid={`timeline-node-${personaId}-${milestone.year}`}
         className={cn(
           'rounded-full border-2 ring-2 transition-all duration-200 outline-none select-none cursor-pointer',
@@ -104,6 +131,8 @@ export function TimelineNode({
         personaId={personaId}
         isVisible={isTooltipVisible}
         position={position}
+        idPrefix={idPrefix}
+        align={tooltipAlign}
       />
     </div>
   );

@@ -9,16 +9,8 @@ import {
   buildDecisionSimulatorUserPrompt,
   parseDecisionSimulatorResponse,
 } from '@/lib/prompts/decision-simulator';
-import {
-  DecisionScenario,
-  DecisionEvaluation,
-  AISettings,
-} from '@/types';
-import {
-  useOnboardingStore,
-  useLifeModelStore,
-  useDecisionStore,
-} from '@/stores';
+import { DecisionScenario, DecisionEvaluation, AISettings } from '@/types';
+import { useOnboardingStore, useLifeModelStore, useDecisionStore } from '@/stores';
 import {
   TokenUsage,
   resolveAISettings,
@@ -28,9 +20,6 @@ import {
 } from '@/lib/ai/ai-utils';
 import { AI_TIMEOUT_MS } from '@/lib/constants';
 
-/**
- * Options for configuring decision simulation execution.
- */
 export interface SimulateDecisionOptions {
   /** Optional external abort signal */
   signal?: AbortSignal;
@@ -46,10 +35,6 @@ export interface SimulateDecisionOptions {
 
 /**
  * Evaluates a user decision scenario against their life model using the configured LLM.
- *
- * @param scenario - The decision scenario to project
- * @param options - Execution and retry options
- * @returns Parsed DecisionEvaluation matrix
  */
 export async function simulateDecisionScenario(
   scenario: DecisionScenario,
@@ -62,9 +47,8 @@ export async function simulateDecisionScenario(
     throw new Error('No API key configured. Please configure your API key in Settings.');
   }
 
-  // Retrieve user background and existing simulation context
-  const onboardingData = useOnboardingStore.getState().getOnboardingData();
   const lifeModel = useLifeModelStore.getState().model;
+  const onboardingData = lifeModel?.inputs || useOnboardingStore.getState().getOnboardingData();
 
   const systemPrompt = buildDecisionSimulatorSystemPrompt();
   const userPrompt = buildDecisionSimulatorUserPrompt(
@@ -83,9 +67,10 @@ export async function simulateDecisionScenario(
       throw new Error('Decision simulation was cancelled by user.');
     }
 
-    // Provision 60s timeout controller linked to optional parent signal
     const timeoutController = new AbortController();
+    let timedOut = false;
     const timeoutId = setTimeout(() => {
+      timedOut = true;
       timeoutController.abort(new Error(`AI call timed out after ${AI_TIMEOUT_MS / 1000}s`));
     }, AI_TIMEOUT_MS);
 
@@ -93,9 +78,7 @@ export async function simulateDecisionScenario(
       timeoutController.abort(options?.signal?.reason);
     };
 
-    if (options?.signal) {
-      options.signal.addEventListener('abort', onParentAbort);
-    }
+    options?.signal?.addEventListener('abort', onParentAbort, { once: true });
 
     try {
       options?.onProgress?.(
@@ -111,19 +94,12 @@ export async function simulateDecisionScenario(
             { role: 'system', content: systemPrompt },
             { role: 'user', content: userPrompt },
           ],
-          temperature: 0.7,
+          temperature: settings.temperature ?? 0.7,
+          max_tokens: settings.maxTokens ?? 4096,
         },
-        {
-          signal: timeoutController.signal,
-        }
+        { signal: timeoutController.signal }
       );
 
-      clearTimeout(timeoutId);
-      if (options?.signal) {
-        options.signal.removeEventListener('abort', onParentAbort);
-      }
-
-      // Record token usage if metrics returned
       if (completion.usage && options?.onTokenUsage) {
         options.onTokenUsage({
           promptTokens: completion.usage.prompt_tokens ?? 0,
@@ -140,7 +116,6 @@ export async function simulateDecisionScenario(
       options?.onProgress?.('Synthesizing persona verdicts and trade-offs...');
       const evaluation = parseDecisionSimulatorResponse(rawContent, scenario.id);
 
-      // Persist evaluation directly to Zustand store
       try {
         useDecisionStore.getState().setEvaluation(scenario.id, evaluation);
       } catch {
@@ -150,18 +125,15 @@ export async function simulateDecisionScenario(
       options?.onProgress?.('Decision simulation complete.');
       return evaluation;
     } catch (err: unknown) {
-      clearTimeout(timeoutId);
-      if (options?.signal) {
-        options.signal.removeEventListener('abort', onParentAbort);
-      }
-
-      lastError = err;
+      lastError = timedOut
+        ? new Error(`AI call timed out after ${AI_TIMEOUT_MS / 1000}s`)
+        : err;
 
       if (options?.signal?.aborted) {
         throw new Error('Decision simulation was cancelled by user.');
       }
 
-      if (attempt < maxRetries && isRetryableAIError(err)) {
+      if (attempt < maxRetries && isRetryableAIError(lastError)) {
         attempt++;
         const backoffDelay = 1000 * Math.pow(2, attempt - 1);
         await sleepWithSignal(backoffDelay, options?.signal);
@@ -169,6 +141,9 @@ export async function simulateDecisionScenario(
       }
 
       break;
+    } finally {
+      clearTimeout(timeoutId);
+      options?.signal?.removeEventListener('abort', onParentAbort);
     }
   }
 

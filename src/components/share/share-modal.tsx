@@ -5,6 +5,8 @@ import { Modal } from '@/components/ui/modal';
 import { useLifeModelStore } from '@/stores/life-model-store';
 import { useOnboardingStore } from '@/stores/onboarding-store';
 import { useCheckInStore } from '@/stores/check-in-store';
+import { CheckInLog, CheckInEvaluation } from '@/types';
+import { HONESTY_DISCLAIMER } from '@/lib/constants';
 import {
   ShareCardConfig,
   ShareCardData,
@@ -13,6 +15,11 @@ import {
 import { ShareableCard } from './shareable-card';
 import { PrivacyToggles } from './privacy-toggles';
 import { ShareActions } from './share-actions';
+
+const EMPTY_LOGS: CheckInLog[] = [];
+const EMPTY_EVALUATIONS: Record<string, CheckInEvaluation> = {};
+const FINANCIAL_KEYWORDS =
+  /sav|income|money|salary|budget|debt|invest|expense|net worth|finance|rent|fund/i;
 
 export interface ShareModalProps {
   /** Whether the modal dialog is open */
@@ -29,8 +36,8 @@ export function ShareModal({ isOpen, onClose }: ShareModalProps): JSX.Element {
   const model = useLifeModelStore((state) => state.model);
   const goals = useOnboardingStore((state) => state.goals);
   const fearsAndValues = useOnboardingStore((state) => state.fearsAndValues);
-  const logs = useCheckInStore((state) => state.logs || []);
-  const evaluations = useCheckInStore((state) => state.evaluations || {});
+  const logs = useCheckInStore((state) => state.logs ?? EMPTY_LOGS);
+  const evaluations = useCheckInStore((state) => state.evaluations ?? EMPTY_EVALUATIONS);
   const latestLog = logs[0];
   const latestEvaluation = latestLog ? evaluations[latestLog.id] : undefined;
 
@@ -61,15 +68,26 @@ export function ShareModal({ isOpen, onClose }: ShareModalProps): JSX.Element {
         ?.replace(/^"|"$/g, '') ||
       'The compounding interest of your daily deep work became unstoppable.';
 
-    const habits = (model?.habitLevers || []).map((lever) => ({
-      label: lever.label,
-      baseline: `${lever.currentValue} ${lever.unit || ''}`.trim(),
-      target: `${lever.max} ${lever.unit || ''}`.trim(),
-      isFinancial:
-        lever.label.toLowerCase().includes('sav') ||
-        lever.label.toLowerCase().includes('income') ||
-        lever.label.toLowerCase().includes('money'),
-    }));
+    const habits = (model?.habitLevers || []).map((lever) => {
+      const id = lever.id.toLowerCase();
+      let targetVal = lever.max;
+      if (id.includes('screen')) {
+        targetVal = Math.min(lever.currentValue, 2);
+      } else if (id.includes('sleep')) {
+        targetVal = Math.min(lever.max, Math.max(lever.currentValue, 8));
+      } else if (id.includes('savings')) {
+        targetVal = Math.min(lever.max, Math.max(lever.currentValue, Math.min(100, lever.currentValue + 15)));
+      } else {
+        targetVal = Math.min(lever.max, Math.round(lever.currentValue * 1.5 * 10) / 10 || lever.max);
+      }
+
+      return {
+        label: lever.label,
+        baseline: `${lever.currentValue} ${lever.unit || ''}`.trim(),
+        target: `${targetVal} ${lever.unit || ''}`.trim(),
+        isFinancial: FINANCIAL_KEYWORDS.test(lever.label),
+      };
+    });
 
     return {
       primaryGoal,
@@ -127,7 +145,10 @@ export function ShareModal({ isOpen, onClose }: ShareModalProps): JSX.Element {
         </div>
 
         {/* Modal Footer Note */}
-        <div className="pt-3 border-t border-zinc-800/80 text-center">
+        <div className="pt-3 border-t border-zinc-800/80 text-center space-y-1">
+          <p className="text-[11px] text-zinc-400">
+            {HONESTY_DISCLAIMER}
+          </p>
           <p className="text-[11px] text-zinc-500 italic">
             Zero cloud storage · All rendering is performed locally in your browser.
           </p>

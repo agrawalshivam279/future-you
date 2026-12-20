@@ -40,36 +40,38 @@ export function CheckInForm({
   isLoading = false,
   className,
 }: CheckInFormProps): React.JSX.Element {
-  const latestLog = useCheckInStore((state) => state.getLatestLog());
-  const onboardingData = useOnboardingStore((state) => state.getOnboardingData());
+  const latestLog = useCheckInStore((state) => state.logs[0] ?? null);
+  const onboardingHabits = useOnboardingStore((state) => state.habits);
+  const onboardingTime = useOnboardingStore((state) => state.time);
+  const onboardingMoney = useOnboardingStore((state) => state.money);
 
   const defaultSleep =
     initialValues?.sleepHours ??
     latestLog?.sleepHours ??
-    onboardingData?.habits?.sleepHours ??
+    onboardingHabits?.sleepHours ??
     7.5;
 
   const defaultExercise: ExerciseFrequency =
     initialValues?.exerciseFrequency ??
     latestLog?.exerciseFrequency ??
-    onboardingData?.habits?.exerciseFrequency ??
+    onboardingHabits?.exerciseFrequency ??
     'weekly';
 
   const defaultDeepWork =
     initialValues?.deepWorkHoursPerWeek ??
     latestLog?.deepWorkHoursPerWeek ??
-    (onboardingData?.time?.studyHoursPerWeek ?? 20);
+    (onboardingTime?.studyHoursPerWeek ?? 20);
 
   const defaultScreenTime =
     initialValues?.screenTimeHoursPerDay ??
     latestLog?.screenTimeHoursPerDay ??
-    onboardingData?.habits?.screenTime ??
+    onboardingHabits?.screenTime ??
     4.0;
 
   const defaultSavingsRate =
     initialValues?.savingsRatePercentage ??
     latestLog?.savingsRatePercentage ??
-    onboardingData?.money?.savingsRate ??
+    onboardingMoney?.savingsRate ??
     15;
 
   const defaultNotes = initialValues?.notes ?? '';
@@ -126,12 +128,15 @@ export function CheckInForm({
 
           {/* 2. Physical Exercise */}
           <div className="space-y-2 text-left">
-            <label className="block text-sm font-medium text-text-secondary select-none">
+            <span
+              id="checkin-exercise-label"
+              className="block text-sm font-medium text-text-secondary select-none"
+            >
               Physical Exercise Cadence
-            </label>
+            </span>
             <div
               role="radiogroup"
-              aria-label="Physical Exercise Cadence"
+              aria-labelledby="checkin-exercise-label"
               className="grid grid-cols-2 gap-2 sm:grid-cols-4"
             >
               {FREQUENCY_OPTIONS.map((opt) => {

@@ -146,7 +146,7 @@ export async function generatePipeline(
   const baseModel = await generateLifeModel(inputs, {
     signal,
     onTokenUsage: (usage) => {
-      stage1Tokens = usage;
+      stage1Tokens = accumulateTokens(stage1Tokens, usage);
     },
   });
   cumulativeTokens = accumulateTokens(cumulativeTokens, stage1Tokens);
@@ -159,7 +159,7 @@ export async function generatePipeline(
     baseModel,
     signal,
     onTokenUsage: (usage) => {
-      stage2Tokens = usage;
+      stage2Tokens = accumulateTokens(stage2Tokens, usage);
     },
   });
   cumulativeTokens = accumulateTokens(cumulativeTokens, stage2Tokens);
@@ -173,7 +173,7 @@ export async function generatePipeline(
     improvedSummary: personasResult.improvedPath.summary,
     signal,
     onTokenUsage: (usage) => {
-      stage3Tokens = usage;
+      stage3Tokens = accumulateTokens(stage3Tokens, usage);
     },
   });
   cumulativeTokens = accumulateTokens(cumulativeTokens, stage3Tokens);
@@ -187,7 +187,7 @@ export async function generatePipeline(
     improvedContext: personasResult.improvedPath.summary,
     signal,
     onTokenUsage: (usage) => {
-      stage4Tokens = usage;
+      stage4Tokens = accumulateTokens(stage4Tokens, usage);
     },
   });
   cumulativeTokens = accumulateTokens(cumulativeTokens, stage4Tokens);
@@ -201,7 +201,7 @@ export async function generatePipeline(
     improvedContext: personasResult.improvedPath.summary,
     signal,
     onTokenUsage: (usage) => {
-      stage5Tokens = usage;
+      stage5Tokens = accumulateTokens(stage5Tokens, usage);
     },
   });
   cumulativeTokens = accumulateTokens(cumulativeTokens, stage5Tokens);

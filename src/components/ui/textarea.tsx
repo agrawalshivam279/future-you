@@ -1,3 +1,5 @@
+'use client';
+
 import React from 'react';
 import { cn } from '@/lib/utils';
 
@@ -33,12 +35,7 @@ export const Textarea = React.forwardRef<HTMLTextAreaElement, TextareaProps>(fun
   const errorId = `${textareaId}-error`;
   const helperId = `${textareaId}-helper`;
 
-  const ariaDescribedBy = [
-    error ? errorId : null,
-    helperText ? helperId : null,
-  ]
-    .filter(Boolean)
-    .join(' ') || undefined;
+  const ariaDescribedBy = error ? errorId : helperText ? helperId : undefined;
 
   return (
     <div className="w-full space-y-1.5 text-left">

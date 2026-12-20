@@ -140,11 +140,16 @@ describe('OnboardingWizard Component', () => {
 
   it('validates final step, sets completion flag, and invokes onComplete callback', () => {
     const handleComplete = jest.fn();
-    useOnboardingStore.getState().setCurrentStep(6);
-    useOnboardingStore.getState().updateFearsAndValues({
+    const store = useOnboardingStore.getState();
+    store.updateBasics('Alex', 28);
+    store.updateGoals({ shortTerm: ['Launch my product'] });
+    store.updateMoney({ incomeRange: '$60k - $100k', financialGoal: 'Save $50k' });
+    store.updateSkills({ currentSkills: ['TypeScript'], careerField: 'Software Engineering' });
+    store.updateFearsAndValues({
       coreValues: ['Autonomy', 'Truth'],
       biggestFears: ['Stagnation'],
     });
+    store.setCurrentStep(6);
 
     render(<OnboardingWizard onComplete={handleComplete} />);
 
@@ -155,5 +160,27 @@ describe('OnboardingWizard Component', () => {
 
     expect(useOnboardingStore.getState().isCompleted).toBe(true);
     expect(handleComplete).toHaveBeenCalledTimes(1);
+  });
+
+  it('blocks completion on step 6 and redirects to the first incomplete earlier step', () => {
+    const handleComplete = jest.fn();
+    const store = useOnboardingStore.getState();
+    store.setCurrentStep(6);
+    store.updateFearsAndValues({
+      coreValues: ['Autonomy'],
+      biggestFears: ['Stagnation'],
+    });
+
+    render(<OnboardingWizard onComplete={handleComplete} />);
+
+    const finishBtn = screen.getByRole('button', {
+      name: /generate my future simulations/i,
+    });
+    fireEvent.click(finishBtn);
+
+    expect(useOnboardingStore.getState().isCompleted).toBe(false);
+    expect(useOnboardingStore.getState().currentStep).toBe(1);
+    expect(handleComplete).not.toHaveBeenCalled();
+    expect(screen.getByRole('alert')).toBeInTheDocument();
   });
 });

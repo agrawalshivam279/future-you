@@ -10,16 +10,8 @@ import {
   buildCheckInReflectionUserPrompt,
   parseCheckInReflectionResponse,
 } from '@/lib/prompts/check-in-reflection';
-import {
-  CheckInLog,
-  CheckInEvaluation,
-  AISettings,
-} from '@/types';
-import {
-  useOnboardingStore,
-  useLifeModelStore,
-  useCheckInStore,
-} from '@/stores';
+import { CheckInLog, CheckInEvaluation, AISettings } from '@/types';
+import { useOnboardingStore, useLifeModelStore, useCheckInStore } from '@/stores';
 import {
   TokenUsage,
   resolveAISettings,
@@ -30,9 +22,6 @@ import {
 import { evaluateCheckInDrift } from '@/lib/scoring';
 import { AI_TIMEOUT_MS } from '@/lib/constants';
 
-/**
- * Options for configuring check-in feedback evaluation and generation.
- */
 export interface CheckInFeedbackOptions {
   /** Optional external abort signal */
   signal?: AbortSignal;
@@ -80,19 +69,14 @@ export function generateDeterministicReflection(alignmentScore: number): string 
 
 /**
  * Evaluates check-in drift metrics and generates an AI reflection note from the Future Self.
- *
- * @param log - Recorded check-in log
- * @param options - Execution and retry options
- * @returns Complete evaluated CheckInEvaluation
  */
 export async function evaluateAndGenerateCheckInFeedback(
   log: CheckInLog,
   options?: CheckInFeedbackOptions
 ): Promise<CheckInEvaluation> {
-  const onboardingData = useOnboardingStore.getState().getOnboardingData();
   const lifeModel = useLifeModelStore.getState().model;
+  const onboardingData = lifeModel?.inputs || useOnboardingStore.getState().getOnboardingData();
 
-  // 1. Calculate deterministic drift vectors and alignment score
   options?.onProgress?.('Evaluating habit drift and trajectory alignment...');
   const baselineInputs = {
     habits: onboardingData?.habits,
@@ -105,15 +89,13 @@ export async function evaluateAndGenerateCheckInFeedback(
     lifeModel?.habitLevers
   );
 
-  // 2. Fallback mode requested
   if (options?.fallbackOnly) {
-    const fallbackText = generateDeterministicReflection(alignmentScore);
     const evaluation: CheckInEvaluation = {
       logId: log.id,
       evaluatedAt: new Date().toISOString(),
       overallAlignmentScore: alignmentScore,
       driftVectors,
-      futureSelfReflection: fallbackText,
+      futureSelfReflection: generateDeterministicReflection(alignmentScore),
     };
 
     try {
@@ -126,7 +108,6 @@ export async function evaluateAndGenerateCheckInFeedback(
     return evaluation;
   }
 
-  // 3. Resolve LLM configuration
   const settings = resolveAISettings(options?.customSettings);
   const maxRetries = options?.maxRetries ?? 1;
 
@@ -153,7 +134,9 @@ export async function evaluateAndGenerateCheckInFeedback(
     }
 
     const timeoutController = new AbortController();
+    let timedOut = false;
     const timeoutId = setTimeout(() => {
+      timedOut = true;
       timeoutController.abort(new Error(`AI call timed out after ${AI_TIMEOUT_MS / 1000}s`));
     }, AI_TIMEOUT_MS);
 
@@ -161,9 +144,7 @@ export async function evaluateAndGenerateCheckInFeedback(
       timeoutController.abort(options?.signal?.reason);
     };
 
-    if (options?.signal) {
-      options.signal.addEventListener('abort', onParentAbort);
-    }
+    options?.signal?.addEventListener('abort', onParentAbort, { once: true });
 
     try {
       options?.onProgress?.(
@@ -179,17 +160,11 @@ export async function evaluateAndGenerateCheckInFeedback(
             { role: 'system', content: systemPrompt },
             { role: 'user', content: userPrompt },
           ],
-          temperature: 0.7,
+          temperature: settings.temperature ?? 0.7,
+          max_tokens: settings.maxTokens ?? 2048,
         },
-        {
-          signal: timeoutController.signal,
-        }
+        { signal: timeoutController.signal }
       );
-
-      clearTimeout(timeoutId);
-      if (options?.signal) {
-        options.signal.removeEventListener('abort', onParentAbort);
-      }
 
       if (completion.usage && options?.onTokenUsage) {
         options.onTokenUsage({
@@ -224,18 +199,15 @@ export async function evaluateAndGenerateCheckInFeedback(
       options?.onProgress?.('Check-in evaluation complete.');
       return evaluation;
     } catch (err: unknown) {
-      clearTimeout(timeoutId);
-      if (options?.signal) {
-        options.signal.removeEventListener('abort', onParentAbort);
-      }
-
-      lastError = err;
+      lastError = timedOut
+        ? new Error(`AI call timed out after ${AI_TIMEOUT_MS / 1000}s`)
+        : err;
 
       if (options?.signal?.aborted) {
         throw new Error('Check-in reflection generation was cancelled by user.');
       }
 
-      if (attempt < maxRetries && isRetryableAIError(err)) {
+      if (attempt < maxRetries && isRetryableAIError(lastError)) {
         attempt++;
         const backoffDelay = 1000 * Math.pow(2, attempt - 1);
         await sleepWithSignal(backoffDelay, options?.signal);
@@ -243,6 +215,9 @@ export async function evaluateAndGenerateCheckInFeedback(
       }
 
       break;
+    } finally {
+      clearTimeout(timeoutId);
+      options?.signal?.removeEventListener('abort', onParentAbort);
     }
   }
 

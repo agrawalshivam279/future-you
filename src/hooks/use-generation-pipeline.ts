@@ -8,7 +8,7 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
 import { LifeModel, OnboardingData } from '@/types';
 import { generatePipeline, PipelineProgress } from '@/lib/ai/generate-pipeline';
-import { formatAIError } from '@/lib/ai/ai-utils';
+import { formatAIError, TokenUsage } from '@/lib/ai/ai-utils';
 import { useOnboardingStore } from '@/stores/onboarding-store';
 import { useLifeModelStore } from '@/stores/life-model-store';
 
@@ -26,27 +26,17 @@ export interface UseGenerationPipelineOptions {
 }
 
 export interface UseGenerationPipelineResult {
-  /** Current state of the generation process */
   status: GenerationStatus;
-  /** Boolean convenience flag indicating active generation */
   isGenerating: boolean;
-  /** Granular progress information of the active stage */
   progress: PipelineProgress | null;
-  /** Error message if pipeline failed */
   error: string | null;
-  /** Generated LifeModel upon completion */
   model: LifeModel | null;
-  /** Begin or resume generation */
+  tokenUsage: TokenUsage | null;
   startGeneration: () => Promise<LifeModel | null>;
-  /** Abort the in-flight generation */
   cancelGeneration: () => void;
-  /** Retry generation after a failure */
   retry: () => Promise<LifeModel | null>;
 }
 
-/**
- * Default initial progress placeholder.
- */
 const INITIAL_PROGRESS: PipelineProgress = {
   stage: 'life-model',
   label: 'Baseline Synthesis',
@@ -58,9 +48,6 @@ const INITIAL_PROGRESS: PipelineProgress = {
 
 /**
  * Hook orchestrating client-side generation flow, progress updates, and store persistence.
- *
- * @param options - Configuration options including autoStart and callbacks
- * @returns State and actions for the generation pipeline
  */
 export function useGenerationPipeline(
   options: UseGenerationPipelineOptions = {}
@@ -71,17 +58,18 @@ export function useGenerationPipeline(
   const [progress, setProgress] = useState<PipelineProgress | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [model, setModel] = useState<LifeModel | null>(null);
+  const [tokenUsage, setTokenUsage] = useState<TokenUsage | null>(null);
 
   const abortControllerRef = useRef<AbortController | null>(null);
   const isMountedRef = useRef(true);
 
-  // Set mounted flag
   useEffect(() => {
     isMountedRef.current = true;
     return () => {
       isMountedRef.current = false;
       if (abortControllerRef.current) {
         abortControllerRef.current.abort();
+        abortControllerRef.current = null;
       }
     };
   }, []);
@@ -91,6 +79,7 @@ export function useGenerationPipeline(
       abortControllerRef.current.abort();
       abortControllerRef.current = null;
     }
+    useLifeModelStore.getState().setGenerating(false);
     if (isMountedRef.current) {
       setStatus('idle');
       setProgress(null);
@@ -98,7 +87,6 @@ export function useGenerationPipeline(
   }, []);
 
   const startGeneration = useCallback(async (): Promise<LifeModel | null> => {
-    // Abort any existing in-flight controller
     if (abortControllerRef.current) {
       abortControllerRef.current.abort();
     }
@@ -108,16 +96,18 @@ export function useGenerationPipeline(
 
     const onboardingInputs = customInputs ?? useOnboardingStore.getState().getOnboardingData();
 
-    if (!onboardingInputs || !onboardingInputs.name) {
+    if (!onboardingInputs || !onboardingInputs.name?.trim()) {
       const missingError = 'No completed onboarding data found. Please complete the questionnaire.';
       setStatus('error');
       setError(missingError);
       onError?.(missingError);
+      abortControllerRef.current = null;
       return null;
     }
 
     setStatus('generating');
     setError(null);
+    setTokenUsage(null);
     setProgress(INITIAL_PROGRESS);
     useLifeModelStore.getState().setGenerating(true);
 
@@ -131,23 +121,25 @@ export function useGenerationPipeline(
         },
       });
 
-      if (!isMountedRef.current || controller.signal.aborted) {
+      if (!isMountedRef.current || controller.signal.aborted || abortControllerRef.current !== controller) {
         return null;
       }
 
       setModel(result.model);
+      setTokenUsage(result.tokenUsage);
       setStatus('completed');
       useLifeModelStore.getState().setLifeModel(result.model);
       onComplete?.(result.model);
       return result.model;
     } catch (err: unknown) {
-      // Ignore user-initiated aborts
+      const msg = err instanceof Error ? err.message.toLowerCase() : '';
       if (
         controller.signal.aborted ||
         (err instanceof DOMException && err.name === 'AbortError') ||
-        (err instanceof Error && err.message.toLowerCase().includes('aborted'))
+        msg.includes('aborted') ||
+        msg.includes('cancelled')
       ) {
-        if (isMountedRef.current) {
+        if (isMountedRef.current && abortControllerRef.current === controller) {
           setStatus('idle');
           setProgress(null);
         }
@@ -155,7 +147,7 @@ export function useGenerationPipeline(
       }
 
       const formatted = formatAIError(err, 'simulation-engine').message;
-      if (isMountedRef.current) {
+      if (isMountedRef.current && abortControllerRef.current === controller) {
         setStatus('error');
         setError(formatted);
         useLifeModelStore.getState().setError(formatted);
@@ -165,8 +157,8 @@ export function useGenerationPipeline(
     } finally {
       if (abortControllerRef.current === controller) {
         abortControllerRef.current = null;
+        useLifeModelStore.getState().setGenerating(false);
       }
-      useLifeModelStore.getState().setGenerating(false);
     }
   }, [customInputs, onComplete, onError]);
 
@@ -175,7 +167,6 @@ export function useGenerationPipeline(
     return startGeneration();
   }, [startGeneration]);
 
-  // Handle auto-start on mount
   useEffect(() => {
     if (autoStart && status === 'idle') {
       startGeneration();
@@ -189,6 +180,7 @@ export function useGenerationPipeline(
     progress,
     error,
     model,
+    tokenUsage,
     startGeneration,
     cancelGeneration,
     retry,

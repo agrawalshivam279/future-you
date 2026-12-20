@@ -104,9 +104,14 @@ export function parseCheckInReflectionResponse(rawResponse: string): CheckInRefl
   }
 
   let cleaned = rawResponse.trim();
-  // Strip markdown fenced code blocks if present
-  if (cleaned.startsWith('```')) {
-    cleaned = cleaned.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim();
+  const fencedMatch = /```(?:json)?\s*([\s\S]*?)\s*```/i.exec(cleaned);
+  if (fencedMatch?.[1]) {
+    cleaned = fencedMatch[1].trim();
+  }
+  const firstBrace = cleaned.indexOf('{');
+  const lastBrace = cleaned.lastIndexOf('}');
+  if (firstBrace !== -1 && lastBrace > firstBrace) {
+    cleaned = cleaned.slice(firstBrace, lastBrace + 1);
   }
 
   let parsed: unknown;
@@ -118,7 +123,7 @@ export function parseCheckInReflectionResponse(rawResponse: string): CheckInRefl
     );
   }
 
-  if (typeof parsed !== 'object' || parsed === null) {
+  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
     throw new Error('Check-in reflection parsing failed: Response is not a valid JSON object.');
   }
 

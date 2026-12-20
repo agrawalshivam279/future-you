@@ -67,7 +67,8 @@ export function AlignmentGauge({
   showLabel = true,
   className,
 }: AlignmentGaugeProps): React.JSX.Element {
-  const clampedScore = Math.max(0, Math.min(100, Math.round(score)));
+  const safeScore = Number.isFinite(score) ? score : 0;
+  const clampedScore = Math.max(0, Math.min(100, Math.round(safeScore)));
   const meta = getAlignmentMetadata(clampedScore);
   const cfg = SIZE_CONFIG[size];
 
@@ -116,7 +117,7 @@ export function AlignmentGauge({
             fill="transparent"
             initial={{ strokeDashoffset: circumference }}
             animate={{ strokeDashoffset }}
-            transition={{ duration: 0.8, ease: 'easeOut' }}
+            transition={{ duration: 0.3, ease: 'easeOut' }}
           />
         </svg>
 
